@@ -14,12 +14,11 @@ import {
   Layers,
   List,
   Rows3,
-  ScanLine,
   Search,
   Settings2,
   X
 } from "lucide-react";
-import { BrainSettingsPatch, BrainSettingsView, BrainStatus, CatalogSummary, Filters, FolderListing, MediaKind, SortKey } from "../../lib/api";
+import { Brand, BrainSettingsPatch, BrainSettingsView, BrainStatus, CatalogSummary, Filters, FolderListing, MediaKind, SortKey, brandLogoUrl } from "../../lib/api";
 import { BrainSettingsMenu } from "./BrainSettingsMenu";
 import { breadcrumbLabel, formatBytes, formatCount } from "../../lib/format";
 import { ease, panelSpring, spring, unfold } from "../../lib/motion";
@@ -52,6 +51,7 @@ const FOLDER_LAYOUTS: { id: FolderLayout; label: string; icon: typeof LayoutGrid
 ];
 
 type ToolbarProps = {
+  brand: Brand | null;
   title: ReactNode;
   subtitle: ReactNode;
   titleKey: string;
@@ -80,8 +80,15 @@ type ToolbarProps = {
   onAddFolderAsLibrary: () => void;
 };
 
+function ModeLogo({ src, label }: { src: string | null; label: string }) {
+  if (!src) return null;
+  return <img src={src} alt="" className="mode-switch-logo" title={label} />;
+}
+
 export function Toolbar(props: ToolbarProps) {
   const { filters, summary, folder } = props;
+  const logoManual = brandLogoUrl(props.brand, false);
+  const logoBrain = brandLogoUrl(props.brand, true);
   const kinds = summary?.kinds;
   const useTreeKinds = Boolean(folder && !props.recursive && summary?.treeKinds);
   const countSource = useTreeKinds && summary?.treeKinds ? summary.treeKinds : kinds;
@@ -162,7 +169,7 @@ export function Toolbar(props: ToolbarProps) {
             onClick={() => props.onBrainMode(false)}
           >
             {props.brainMode ? null : <motion.span layoutId="mode-pill" className="segmented-pill" transition={spring} />}
-            <ScanLine size={16} />
+            <ModeLogo src={logoManual} label="Manual" />
             <span className="mode-switch-label">Manual</span>
           </button>
           <button
@@ -175,7 +182,7 @@ export function Toolbar(props: ToolbarProps) {
             onClick={() => props.onBrainMode(true)}
           >
             {props.brainMode ? <motion.span layoutId="mode-pill" className="segmented-pill" transition={spring} /> : null}
-            <Brain size={16} />
+            <ModeLogo src={logoBrain} label="Cerebro" />
             <span className="mode-switch-label">Cerebro</span>
           </button>
           </div>

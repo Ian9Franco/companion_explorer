@@ -7,6 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <RootNamespace>CompanionExplorer.Host</RootNamespace>
+    <ApplicationIcon>..\..\brands\companion\app-icon-manual.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

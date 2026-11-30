@@ -25,6 +25,7 @@ import { MenuItem, Popover } from "../ui/Popover";
 
 type SidebarProps = {
   brand: Brand | null;
+  brainMode?: boolean;
   collapsed: boolean;
   railLocked?: boolean;
   view: View;
@@ -46,10 +47,10 @@ type SidebarProps = {
 };
 
 export function Sidebar(props: SidebarProps) {
-  const { brand, collapsed, view, libraries, collections, recents } = props;
+  const { brand, brainMode = false, collapsed, view, libraries, collections, recents } = props;
   const [creating, setCreating] = useState(false);
   const [renamingId, setRenamingId] = useState<number | null>(null);
-  const logo = brandLogoUrl(brand);
+  const logo = brandLogoUrl(brand, brainMode);
   const catalogTotal = libraries.reduce((sum, l) => sum + l.fileCount, 0);
 
   const isActive = (candidate: View) =>
@@ -70,7 +71,7 @@ export function Sidebar(props: SidebarProps) {
     >
       <div className="sidebar-head">
         <button type="button" className="sidebar-brand" onClick={() => props.onNavigate({ type: "all" })}>
-          {logo ? <img src={logo} alt="" /> : <span className="sidebar-logo-fallback" />}
+          {logo ? <img key={logo} src={logo} alt="" className="brand-logo" /> : <span className="sidebar-logo-fallback" />}
           <AnimatePresence initial={false} mode="popLayout">
             {!collapsed ? (
               <motion.span

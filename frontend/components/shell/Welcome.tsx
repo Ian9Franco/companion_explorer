@@ -8,6 +8,7 @@ import { rise, stagger } from "../../lib/motion";
 
 type WelcomeProps = {
   brand: Brand | null;
+  brainMode?: boolean;
   offline: boolean;
   roots: RootEntry[];
   recents: string[];
@@ -17,8 +18,8 @@ type WelcomeProps = {
   onOpenFolder: (path: string) => void;
 };
 
-export function Welcome({ brand, offline, roots, recents, onRetry, onAddLibrary, onBrowse, onOpenFolder }: WelcomeProps) {
-  const logo = brandLogoUrl(brand);
+export function Welcome({ brand, brainMode = false, offline, roots, recents, onRetry, onAddLibrary, onBrowse, onOpenFolder }: WelcomeProps) {
+  const logo = brandLogoUrl(brand, brainMode);
 
   return (
     <motion.main
@@ -30,7 +31,7 @@ export function Welcome({ brand, offline, roots, recents, onRetry, onAddLibrary,
       <div className="welcome-glow" />
       <motion.div className="welcome-hero" variants={stagger(0.07, 0.05)} initial="hidden" animate="visible" exit="exit">
         <motion.div variants={rise} className="welcome-logo">
-          {logo ? <img src={logo} alt="" /> : <span className="sidebar-logo-fallback" />}
+          {logo ? <img key={logo} src={logo} alt="" className="brand-logo" /> : <span className="sidebar-logo-fallback" />}
         </motion.div>
         <motion.h1 variants={rise}>{brand?.preloadTitle ?? "Companion"}</motion.h1>
 
