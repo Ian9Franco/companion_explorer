@@ -25,11 +25,30 @@ public sealed class BrandStore
 
         Current = brand;
         LogoPath = Path.Combine(dir, "logo.svg");
+        LogoManualPath = ResolveAsset(dir, "logo-manual.png", LogoPath);
+        LogoBrainPath = ResolveAsset(dir, "logo-brain.png", LogoPath);
+        IconManualPath = ResolveAsset(dir, "app-icon-manual.ico", LogoManualPath);
+        IconBrainPath = ResolveAsset(dir, "app-icon-brain.ico", LogoBrainPath);
     }
 
     public Brand Current { get; }
 
+    /// <summary>Marca legacy (<c>logo.svg</c>).</summary>
     public string LogoPath { get; }
+
+    public string LogoManualPath { get; }
+
+    public string LogoBrainPath { get; }
+
+    public string IconManualPath { get; }
+
+    public string IconBrainPath { get; }
+
+    private static string ResolveAsset(string brandDir, string fileName, string fallback)
+    {
+        var candidate = Path.Combine(brandDir, fileName);
+        return File.Exists(candidate) ? candidate : fallback;
+    }
 
     public static BrandStore Load(string startDirectory, string? brandId = null)
     {

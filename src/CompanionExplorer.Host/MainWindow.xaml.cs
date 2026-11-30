@@ -9,6 +9,8 @@ namespace CompanionExplorer.Host;
 
 public partial class MainWindow : Window
 {
+    private BrandStore? _brandStore;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -20,8 +22,9 @@ public partial class MainWindow : Window
         var brandId = Environment.GetEnvironmentVariable("COMPANION_BRAND");
         try
         {
-            var store = BrandStore.Load(AppContext.BaseDirectory, brandId);
-            Title = store.Current.WindowTitle;
+            _brandStore = BrandStore.Load(AppContext.BaseDirectory, brandId);
+            Title = _brandStore.Current.WindowTitle;
+            BrandIcons.Apply(this, _brandStore, brainMode: false);
         }
         catch
         {
@@ -59,6 +62,21 @@ public partial class MainWindow : Window
         {
             Application.Current.Shutdown();
             return;
+        }
+
+        if (_brandStore is not null)
+        {
+            if (string.Equals(message, "brain-mode:on", StringComparison.Ordinal))
+            {
+                BrandIcons.Apply(this, _brandStore, brainMode: true);
+                return;
+            }
+
+            if (string.Equals(message, "brain-mode:off", StringComparison.Ordinal))
+            {
+                BrandIcons.Apply(this, _brandStore, brainMode: false);
+                return;
+            }
         }
 
         if (!string.Equals(message, "pick-folder", StringComparison.Ordinal))

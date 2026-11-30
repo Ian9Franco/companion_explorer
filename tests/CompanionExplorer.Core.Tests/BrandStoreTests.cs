@@ -16,6 +16,18 @@ public class BrandStoreTests
     }
 
     [Fact]
+    public void Companion_incluye_logos_manual_y_cerebro()
+    {
+        var repoRoot = RepoRoot.Find(typeof(BrandStoreTests).Assembly.Location);
+        var store = BrandStore.Load(repoRoot, "companion");
+
+        Assert.EndsWith("logo-manual.png", store.LogoManualPath);
+        Assert.EndsWith("logo-brain.png", store.LogoBrainPath);
+        Assert.EndsWith("app-icon-manual.ico", store.IconManualPath);
+        Assert.EndsWith("app-icon-brain.ico", store.IconBrainPath);
+    }
+
+    [Fact]
     public void Fanger_solo_cambia_la_marca()
     {
         using var root = new TempRepo();

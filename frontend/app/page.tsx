@@ -33,6 +33,7 @@ import {
   SortKey,
   View,
   api,
+  brandLogoUrl,
   catalogParams
 } from "../lib/api";
 import { copyText } from "../lib/clipboard";
@@ -135,6 +136,22 @@ export default function ExplorerPage() {
     root.classList.toggle("is-brain", brainMode);
     return () => root.classList.remove("is-brain");
   }, [brainMode]);
+
+  useEffect(() => {
+    webview()?.postMessage?.(brainMode ? "brain-mode:on" : "brain-mode:off");
+  }, [brainMode]);
+
+  useEffect(() => {
+    const href = brandLogoUrl(brand, brainMode);
+    if (!href) return;
+    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "icon";
+      document.head.appendChild(link);
+    }
+    link.href = href;
+  }, [brand, brainMode]);
 
   const refreshBrain = useCallback(async () => {
     const [nextStatus, nextConfig] = await Promise.all([api.brainStatus(), api.brainSettings()]);
@@ -697,6 +714,7 @@ export default function ExplorerPage() {
           <Welcome
             key="welcome"
             brand={brand}
+            brainMode={brainMode}
             offline={status === "offline"}
             roots={roots}
             recents={recents}
@@ -715,6 +733,7 @@ export default function ExplorerPage() {
           >
             <Sidebar
               brand={brand}
+              brainMode={brainMode}
               collapsed={collapsed}
               railLocked={false}
               view={view}
@@ -737,6 +756,7 @@ export default function ExplorerPage() {
 
             <div className="workspace">
               <Toolbar
+                brand={brand}
                 title={title}
                 subtitle={subtitle}
                 titleKey={viewKey}

@@ -22,6 +22,8 @@ export type Brand = {
   windowTitle: string;
   preloadTitle: string;
   logoUrl: string;
+  logoManualUrl: string;
+  logoBrainUrl: string;
 };
 
 export type BrainStatus = {
@@ -339,6 +341,10 @@ export function fileUrl(path: string): string {
   return `${API_URL}/file?${new URLSearchParams({ path })}`;
 }
 
-export function brandLogoUrl(brand: Brand | null): string | null {
-  return brand ? `${API_URL}${brand.logoUrl}` : null;
+export function brandLogoUrl(brand: Brand | null, brainMode = false): string | null {
+  if (!brand) return null;
+  const path = brainMode
+    ? (brand.logoBrainUrl ?? brand.logoUrl)
+    : (brand.logoManualUrl ?? brand.logoUrl);
+  return `${API_URL}${path}`;
 }

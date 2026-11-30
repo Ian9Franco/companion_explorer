@@ -759,6 +759,19 @@ code,
   height: 28px;
 }
 
+.brand-logo,
+.mode-switch-logo {
+  display: block;
+  border-radius: 22%;
+  object-fit: cover;
+}
+
+.mode-switch-logo {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
 .sidebar-logo-fallback {
   display: block;
   border-radius: 8px;

@@ -66,15 +66,20 @@ app.MapGet("/brand", (BrandStore store) => Results.Ok(new
     store.Current.ProductName,
     store.Current.WindowTitle,
     store.Current.PreloadTitle,
-    logoUrl = "/brand/logo"
+    logoUrl = "/brand/logo/manual",
+    logoManualUrl = "/brand/logo/manual",
+    logoBrainUrl = "/brand/logo/brain"
 }));
 
-app.MapGet("/brand/logo", (BrandStore store) =>
-{
-    if (!File.Exists(store.LogoPath))
-        return Results.NotFound();
-    return Results.File(store.LogoPath, "image/svg+xml");
-});
+app.MapGet("/brand/logo", (BrandStore store) => ServeBrandLogo(store.LogoManualPath));
+
+app.MapGet("/brand/logo/manual", (BrandStore store) => ServeBrandLogo(store.LogoManualPath));
+
+app.MapGet("/brand/logo/brain", (BrandStore store) => ServeBrandLogo(store.LogoBrainPath));
+
+app.MapGet("/brand/icon/manual", (BrandStore store) => ServeBrandIcon(store.IconManualPath));
+
+app.MapGet("/brand/icon/brain", (BrandStore store) => ServeBrandIcon(store.IconBrainPath));
 
 app.MapGet("/roots", (FolderExplorer explorer) =>
 {
@@ -173,5 +178,23 @@ app.MapMethods("/file", ["GET", "HEAD"], (string? path) =>
 });
 
 app.Run();
+
+static IResult ServeBrandLogo(string path)
+{
+    if (!File.Exists(path))
+        return Results.NotFound();
+
+    var contentType = path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
+        ? "image/svg+xml"
+        : "image/png";
+    return Results.File(path, contentType);
+}
+
+static IResult ServeBrandIcon(string path)
+{
+    if (!File.Exists(path))
+        return Results.NotFound();
+    return Results.File(path, "image/x-icon");
+}
 
 public partial class Program;
