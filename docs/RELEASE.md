@@ -1,5 +1,7 @@
 # Release de Companion Explorer (Windows)
 
+Documentación general del proyecto: [README.md](README.md).
+
 Distribución **portable** para Windows: un ZIP con el núcleo API, la ventana WebView2 y la interfaz estática. No hace falta clonar el repositorio ni tener Node instalado para **usar** el release; solo para **armarlo**.
 
 ## Requisitos en la PC del usuario

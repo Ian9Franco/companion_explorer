@@ -1,5 +1,7 @@
 # Camino de Companion Explorer
 
+Índice general de documentación: [README.md](README.md).
+
 Companion Explorer es el explorador de la familia Companion. Tiene que ser mejor que el Explorador de archivos de Windows para mirar, filtrar y abrir fotos, video y audio. La búsqueda con IA se suma encima de ese explorador, cuando listar y ver ya se sienten mejor que abrir el Explorador.
 
 Este repositorio no continúa Smart Scan. Lo usa como referencia de producto: grilla de un árbol, filtros, colecciones, visor a tamaño real y, más adelante, búsqueda visual sobre el mismo catálogo.
@@ -18,7 +20,7 @@ Comparten el nombre y la marca. No comparten código en este repositorio. Juntar
 
 El código se construye como Companion. Fanger es la compañía: el mismo programa, con otro preload y otro logo.
 
-La marca vive en `brands/<id>/`. Hoy existen `companion` y `fanger`. Cada carpeta tiene `brand.json` y `logo.svg`. El núcleo lee `COMPANION_BRAND` (por defecto `companion`) y no tiene ramas `if (fanger)` en la lógica.
+La marca vive en `brands/<id>/`. Hoy existen `companion` y `fanger`. Cada carpeta tiene `brand.json`, logos por modo (`logo-manual.png`, `logo-brain.png`, fallback `logo.svg`) e iconos `.ico` para la ventana. Detalle en [MARCAS.md](MARCAS.md). El núcleo lee `COMPANION_BRAND` (por defecto `companion`) y no tiene ramas `if (fanger)` en la lógica.
 
 ## Arquitectura
 
@@ -75,6 +77,8 @@ Tres cosas que no se ven en la pantalla y cambian el resultado:
 
 ## Contrato que el front ya puede usar
 
+Referencia ampliada (cerebro, actualizaciones, iconos): [API.md](API.md).
+
 | Método | Ruta | Respuesta |
 |---|---|---|
 | GET | `/health` | El núcleo está en marcha |
@@ -99,7 +103,7 @@ Tres cosas que no se ven en la pantalla y cambian el resultado:
 
 El API escucha en `http://127.0.0.1:5080`. Next lee `NEXT_PUBLIC_API_URL`.
 
-El catálogo es `catalog.db` en el directorio de datos: `COMPANION_DATA_DIR`, o `%LocalAppData%/CompanionExplorer` si no está definida. Ahí también queda `cache/thumbs`. El escaneo no escribe nada en las carpetas del usuario. `COMPANION_SCAN_ON_START=false` evita reescanear al arrancar.
+Datos, variables y rutas en disco: [DATOS-Y-CONFIGURACION.md](DATOS-Y-CONFIGURACION.md). Reglas del catálogo: [CATALOGO.md](CATALOGO.md).
 
 ## Cómo se corre hoy
 
@@ -115,4 +119,4 @@ npm install
 npm run dev
 ```
 
-La ventana de WebView2 (`src/CompanionExplorer.Host`) carga `http://localhost:3000` en desarrollo o la exportación estática (`https://companion.local`) en release, sincroniza el título de la marca activa y abre el selector nativo de carpetas de Windows cuando recibe `pick-folder`.
+La ventana de WebView2 (`src/CompanionExplorer.Host`) carga `http://localhost:3000` en desarrollo (cualquier puerto libre si usás `npm run dev -- -p`) o la exportación estática (`https://companion.local`) en release, sincroniza el título de la marca activa y abre el selector nativo de carpetas de Windows cuando recibe `pick-folder`. Pasos de desarrollo: [DESARROLLO.md](DESARROLLO.md).
