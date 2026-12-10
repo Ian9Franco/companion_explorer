@@ -26,9 +26,15 @@ function ensureClock(url: string, playMs: number): Clock {
   clock.timer = window.setTimeout(() => step(true), STILL_MS);
   clocks.set(url, clock);
 
-  const preload = new Image();
-  preload.src = url;
+  const preloadMotion = new Image();
+  preloadMotion.src = url;
   return clock;
+}
+
+function preloadStill(url: string | null) {
+  if (!url) return;
+  const img = new Image();
+  img.src = url;
 }
 
 function usePulsingLogo(still: string | null, animated: string | null, playMs: number | null): string | null {
@@ -36,6 +42,7 @@ function usePulsingLogo(still: string | null, animated: string | null, playMs: n
 
   useEffect(() => {
     setSrc(still);
+    preloadStill(still);
     if (!still || !animated || !playMs) return;
 
     const clock = ensureClock(animated, playMs);
