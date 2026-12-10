@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using CompanionExplorer.Core;
 using CompanionExplorer.Core.Search;
 
@@ -166,14 +167,22 @@ public sealed class AppUpdateService
 
     internal sealed class GitHubRelease
     {
+        [JsonPropertyName("tag_name")]
         public string? TagName { get; set; }
+
+        [JsonPropertyName("html_url")]
         public string? HtmlUrl { get; set; }
+
+        [JsonPropertyName("assets")]
         public List<GitHubAsset>? Assets { get; set; }
     }
 
     internal sealed class GitHubAsset
     {
+        [JsonPropertyName("name")]
         public string Name { get; set; } = "";
+
+        [JsonPropertyName("browser_download_url")]
         public string? BrowserDownloadUrl { get; set; }
     }
 }
