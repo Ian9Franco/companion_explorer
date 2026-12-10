@@ -764,6 +764,8 @@ code,
   display: block;
   border-radius: 22%;
   object-fit: cover;
+  object-position: center;
+  transition: none;
 }
 
 .mode-switch-logo {

@@ -76,7 +76,11 @@ app.MapGet("/brand", (BrandStore store) => Results.Ok(new
     store.Current.PreloadTitle,
     logoUrl = "/brand/logo/manual",
     logoManualUrl = "/brand/logo/manual",
-    logoBrainUrl = "/brand/logo/brain"
+    logoBrainUrl = "/brand/logo/brain",
+    logoManualAnimatedUrl = store.LogoManualAnimatedPath is null ? null : "/brand/logo/manual/animated",
+    logoManualAnimatedMs = store.LogoManualAnimatedMs,
+    logoBrainAnimatedUrl = store.LogoBrainAnimatedPath is null ? null : "/brand/logo/brain/animated",
+    logoBrainAnimatedMs = store.LogoBrainAnimatedMs
 }));
 
 app.MapGet("/brand/logo", (HttpContext http, BrandStore store) => ServeBrandLogo(http, store.LogoManualPath));
@@ -84,6 +88,10 @@ app.MapGet("/brand/logo", (HttpContext http, BrandStore store) => ServeBrandLogo
 app.MapGet("/brand/logo/manual", (HttpContext http, BrandStore store) => ServeBrandLogo(http, store.LogoManualPath));
 
 app.MapGet("/brand/logo/brain", (HttpContext http, BrandStore store) => ServeBrandLogo(http, store.LogoBrainPath));
+
+app.MapGet("/brand/logo/manual/animated", (HttpContext http, BrandStore store) => ServeBrandLogo(http, store.LogoManualAnimatedPath));
+
+app.MapGet("/brand/logo/brain/animated", (HttpContext http, BrandStore store) => ServeBrandLogo(http, store.LogoBrainAnimatedPath));
 
 app.MapGet("/brand/icon/manual", (BrandStore store) => ServeBrandIcon(store.IconManualPath));
 
@@ -335,9 +343,9 @@ static bool TryResolveMedia(
     return true;
 }
 
-static IResult ServeBrandLogo(HttpContext http, string path)
+static IResult ServeBrandLogo(HttpContext http, string? path)
 {
-    if (!File.Exists(path))
+    if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
         return Results.NotFound();
 
     var svg = path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase);
@@ -345,7 +353,10 @@ static IResult ServeBrandLogo(HttpContext http, string path)
     if (svg)
         http.Response.Headers["Content-Security-Policy"] = "sandbox; default-src 'none'; script-src 'none'";
 
-    return Results.File(path, svg ? "image/svg+xml" : "image/png");
+    var contentType = path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase)
+        ? "image/gif"
+        : svg ? "image/svg+xml" : "image/png";
+    return Results.File(path, contentType);
 }
 
 static IResult ServeBrandIcon(string path)
