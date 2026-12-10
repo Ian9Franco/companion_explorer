@@ -64,12 +64,9 @@ Parámetros útiles:
 
 ## Release automático en GitHub
 
-Al pushear un tag `v*` (por ejemplo `v0.1.0`), el workflow [`.github/workflows/release.yml`](../.github/workflows/release.yml) corre en `windows-latest`, ejecuta `build-release.ps1`, genera el ZIP y publica un **GitHub Release** con el asset.
+Un merge a `main` publica el release. El workflow [`.github/workflows/release.yml`](../.github/workflows/release.yml) corre en `windows-latest`, toma el último tag `vX.Y.Z`, sube el parche, ejecuta `build-release.ps1` y publica **CompanionExplorer-Setup.exe**.
 
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
+Un tag `vX.Y.Z` empujado a mano, o `workflow_dispatch` con ese tag, sigue publicando esa versión exacta.
 
 ## Qué no incluye (todavía)
 
