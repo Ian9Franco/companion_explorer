@@ -25,11 +25,6 @@ public static class WindowsShellThumbnailExtractor
             var requestedSize = new SIZE { cx = size, cy = size };
             hr = factory.GetImage(requestedSize, SIIGBF.SIIGBF_BIGGERSIZEOK | SIIGBF.SIIGBF_THUMBNAILONLY, out hBitmap);
             if (hr != 0 || hBitmap == IntPtr.Zero)
-            {
-                hr = factory.GetImage(requestedSize, SIIGBF.SIIGBF_RESIZETOFIT, out hBitmap);
-            }
-
-            if (hr != 0 || hBitmap == IntPtr.Zero)
                 return false;
 
             if (GetObject(hBitmap, Marshal.SizeOf<BITMAP>(), out var bmp) == 0 || bmp.bmWidth <= 0 || bmp.bmHeight <= 0)

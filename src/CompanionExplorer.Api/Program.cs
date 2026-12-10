@@ -23,6 +23,8 @@ builder.Services.AddCors(options =>
     });
 });
 
+var apiToken = ApiTokenMiddleware.ResolveToken(builder);
+
 var brandId = builder.Configuration["COMPANION_BRAND"]
     ?? Environment.GetEnvironmentVariable("COMPANION_BRAND");
 var brands = BrandStore.Load(AppContext.BaseDirectory, brandId);
@@ -32,6 +34,9 @@ builder.Services.AddSingleton<ModelInstaller>();
 
 // Un solo directorio de datos, fuera de las carpetas del usuario: catalog.db y cache/thumbs.
 var dataDirectory = AppDataPaths.Resolve(builder.Configuration["COMPANION_DATA_DIR"]);
+DataDirectoryGuard.EnsureLocal(dataDirectory);
+Directory.CreateDirectory(dataDirectory);
+DataDirectoryGuard.Tighten(dataDirectory);
 builder.Services.AddSingleton(_ => new BrainSettingsStore(dataDirectory));
 builder.Services.AddSingleton(_ => new BrainSecretStore(dataDirectory));
 builder.Services.AddSingleton<BrainCredentialResolver>();
@@ -39,7 +44,9 @@ builder.Services.AddSingleton<EmbedderRegistry>();
 builder.Services.AddSingleton<IEmbedder>(sp => sp.GetRequiredService<EmbedderRegistry>());
 builder.Services.AddSingleton<BrainSearchService>();
 builder.Services.AddSingleton<BrainConfigurationService>();
+builder.Services.AddSingleton<IInstallerTrust, WindowsInstallerTrust>();
 builder.Services.AddSingleton<AppUpdateService>();
+builder.Services.AddSingleton<MediaAccessGate>();
 builder.Services.AddHostedService<ModelBootstrapWorker>();
 builder.Services.AddSingleton<IThumbnailSource>(_ =>
     new ThumbnailService(Path.Combine(dataDirectory, "cache", "thumbs")));
@@ -50,6 +57,7 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<CatalogScanWorker>
 
 var app = builder.Build();
 app.UseCors();
+app.UseApiToken(apiToken);
 app.MapCatalogEndpoints();
 app.MapBrainEndpoints();
 app.MapAppEndpoints();
@@ -71,11 +79,11 @@ app.MapGet("/brand", (BrandStore store) => Results.Ok(new
     logoBrainUrl = "/brand/logo/brain"
 }));
 
-app.MapGet("/brand/logo", (BrandStore store) => ServeBrandLogo(store.LogoManualPath));
+app.MapGet("/brand/logo", (HttpContext http, BrandStore store) => ServeBrandLogo(http, store.LogoManualPath));
 
-app.MapGet("/brand/logo/manual", (BrandStore store) => ServeBrandLogo(store.LogoManualPath));
+app.MapGet("/brand/logo/manual", (HttpContext http, BrandStore store) => ServeBrandLogo(http, store.LogoManualPath));
 
-app.MapGet("/brand/logo/brain", (BrandStore store) => ServeBrandLogo(store.LogoBrainPath));
+app.MapGet("/brand/logo/brain", (HttpContext http, BrandStore store) => ServeBrandLogo(http, store.LogoBrainPath));
 
 app.MapGet("/brand/icon/manual", (BrandStore store) => ServeBrandIcon(store.IconManualPath));
 
@@ -90,6 +98,22 @@ app.MapGet("/roots", (FolderExplorer explorer) =>
     });
 });
 
+app.MapPost("/network/approve", (HostRequest? request, MediaAccessGate access) =>
+{
+    if (request is null || string.IsNullOrWhiteSpace(request.Host))
+        return Results.BadRequest(new { error = "Falta el equipo." });
+
+    try
+    {
+        access.ApproveHost(request.Host);
+        return Results.Ok(new { approved = true });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
 app.MapGet("/folders", (
     string? path,
     string? kind,
@@ -97,10 +121,23 @@ app.MapGet("/folders", (
     string? sort,
     bool? desc,
     bool? recursive,
-    FolderExplorer explorer) =>
+    FolderExplorer explorer,
+    MediaAccessGate access) =>
 {
     if (string.IsNullOrWhiteSpace(path))
         return Results.BadRequest(new { error = "El parámetro 'path' es obligatorio." });
+
+    if (MediaAccessGate.IsDevicePath(path))
+        return Results.BadRequest(new { error = "Esa ruta no se puede abrir." });
+
+    if (access.TryGetBlockedUncHost(path, out _))
+        return Results.Json(
+            new
+            {
+                error = "Confirmá el equipo antes de abrirlo. Windows puede identificarte ante ese servidor.",
+                code = MediaAccessGate.UncApprovalCode
+            },
+            statusCode: StatusCodes.Status403Forbidden);
 
     try
     {
@@ -111,23 +148,24 @@ app.MapGet("/folders", (
             Descending: desc,
             Recursive: recursive ?? false));
 
+        access.RememberOpened(listing.Path);
         return Results.Ok(listing);
     }
-    catch (DirectoryNotFoundException ex)
+    catch (DirectoryNotFoundException)
     {
-        return Results.NotFound(new { error = ex.Message });
+        return Results.NotFound(new { error = "No se pudo abrir la carpeta." });
     }
-    catch (UnauthorizedAccessException ex)
+    catch (UnauthorizedAccessException)
     {
-        return Results.Json(new { error = $"Sin acceso a esa carpeta. {ex.Message}" }, statusCode: StatusCodes.Status403Forbidden);
+        return Results.Json(new { error = "Sin acceso a esa carpeta." }, statusCode: StatusCodes.Status403Forbidden);
     }
-    catch (IOException ex)
+    catch (IOException)
     {
-        return Results.BadRequest(new { error = $"No se pudo leer la carpeta. {ex.Message}" });
+        return Results.BadRequest(new { error = "No se pudo leer la carpeta." });
     }
-    catch (ArgumentException ex)
+    catch (ArgumentException)
     {
-        return Results.BadRequest(new { error = ex.Message });
+        return Results.BadRequest(new { error = "La ruta no es válida." });
     }
 });
 
@@ -136,14 +174,15 @@ app.MapMethods("/thumb", ["GET", "HEAD"], async (
     int? size,
     HttpContext httpContext,
     IThumbnailSource thumbnailSource,
+    MediaAccessGate access,
+    CatalogStore store,
     CancellationToken cancellationToken) =>
 {
-    if (string.IsNullOrWhiteSpace(path))
-        return Results.BadRequest(new { error = "El parámetro 'path' es obligatorio." });
+    if (!TryResolveMedia(path, access, store, out var fullPath, out var failure))
+        return failure!;
 
-    var fullPath = FolderExplorer.NormalizePath(path);
-    if (!File.Exists(fullPath) || !MediaTypes.TryGetKind(fullPath, out _))
-        return Results.NotFound(new { error = "No existe el archivo multimedia solicitado." });
+    if (fullPath.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+        return Results.NoContent();
 
     var result = await thumbnailSource.GetThumbnailAsync(fullPath, size ?? 256, cancellationToken);
     if (result is null)
@@ -153,41 +192,160 @@ app.MapMethods("/thumb", ["GET", "HEAD"], async (
         return Results.StatusCode(StatusCodes.Status304NotModified);
 
     httpContext.Response.Headers.ETag = result.ETag;
-    httpContext.Response.Headers.CacheControl = "public, max-age=86400";
+    httpContext.Response.Headers.CacheControl = "private, max-age=86400";
+    httpContext.Response.Headers["X-Content-Type-Options"] = "nosniff";
     return Results.Bytes(result.Bytes, result.ContentType);
 });
 
-app.MapMethods("/file", ["GET", "HEAD"], (string? path) =>
+app.MapMethods("/file", ["GET", "HEAD"], (
+    string? path,
+    HttpContext httpContext,
+    MediaAccessGate access,
+    CatalogStore store) =>
 {
-    if (string.IsNullOrWhiteSpace(path))
-        return Results.BadRequest(new { error = "El parámetro 'path' es obligatorio." });
+    if (!TryResolveMedia(path, access, store, out var fullPath, out var failure))
+        return failure!;
 
-    var fullPath = FolderExplorer.NormalizePath(path);
     var fileInfo = new FileInfo(fullPath);
     if (!fileInfo.Exists || !MediaTypes.TryGetKind(fileInfo.Extension, out _))
         return Results.NotFound(new { error = "No existe el archivo multimedia solicitado." });
 
     var contentType = MediaTypes.GetContentType(fileInfo.Extension);
     var lastModified = new DateTimeOffset(fileInfo.LastWriteTimeUtc, TimeSpan.Zero);
+    var svg = fileInfo.Extension.Equals(".svg", StringComparison.OrdinalIgnoreCase);
+    httpContext.Response.OnStarting(() =>
+    {
+        httpContext.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        if (svg)
+            httpContext.Response.Headers["Content-Security-Policy"] = "sandbox; default-src 'none'; script-src 'none'";
+        return Task.CompletedTask;
+    });
 
     return Results.File(
         fullPath,
         contentType: contentType,
+        fileDownloadName: svg ? fileInfo.Name : null,
         lastModified: lastModified,
         enableRangeProcessing: true);
 });
 
 app.Run();
 
-static IResult ServeBrandLogo(string path)
+static bool TryResolveMedia(
+    string? path,
+    MediaAccessGate access,
+    CatalogStore store,
+    out string fullPath,
+    out IResult? failure)
+{
+    fullPath = string.Empty;
+    failure = null;
+    if (string.IsNullOrWhiteSpace(path))
+    {
+        failure = Results.BadRequest(new { error = "El parámetro 'path' es obligatorio." });
+        return false;
+    }
+
+    if (MediaAccessGate.IsDevicePath(path))
+    {
+        failure = Results.BadRequest(new { error = "Esa ruta no se puede abrir." });
+        return false;
+    }
+
+    if (access.TryGetBlockedUncHost(path, out _))
+    {
+        failure = Results.Json(
+            new { error = "Ese equipo de red no está confirmado.", code = MediaAccessGate.UncApprovalCode },
+            statusCode: StatusCodes.Status403Forbidden);
+        return false;
+    }
+
+    string requested;
+    try
+    {
+        requested = FolderExplorer.NormalizePath(path);
+        fullPath = requested;
+    }
+    catch (ArgumentException)
+    {
+        failure = Results.BadRequest(new { error = "La ruta no es válida." });
+        return false;
+    }
+
+    var info = new FileInfo(requested);
+    if (info.Exists && info.Attributes.HasFlag(FileAttributes.ReparsePoint))
+    {
+        try
+        {
+            var target = info.ResolveLinkTarget(returnFinalTarget: false);
+            if (target is not null)
+            {
+                if (MediaAccessGate.IsDevicePath(target.FullName) || access.TryGetBlockedUncHost(target.FullName, out _))
+                {
+                    failure = Results.Json(
+                        new { error = "Ese equipo de red no está confirmado.", code = MediaAccessGate.UncApprovalCode },
+                        statusCode: StatusCodes.Status403Forbidden);
+                    return false;
+                }
+
+                fullPath = Path.GetFullPath(target.FullName);
+            }
+        }
+        catch (IOException)
+        {
+            failure = Results.NotFound(new { error = "No existe el archivo multimedia solicitado." });
+            return false;
+        }
+    }
+
+    if (MediaAccessGate.IsDevicePath(fullPath) || access.TryGetBlockedUncHost(fullPath, out _))
+    {
+        failure = Results.Json(
+            new { error = "Ese equipo de red no está confirmado.", code = MediaAccessGate.UncApprovalCode },
+            statusCode: StatusCodes.Status403Forbidden);
+        return false;
+    }
+
+    if (!MediaTypes.TryGetKind(path, out _) || !MediaTypes.TryGetKind(fullPath, out _))
+    {
+        failure = Results.NotFound(new { error = "No existe el archivo multimedia solicitado." });
+        return false;
+    }
+
+    var sameFile = string.Equals(
+        fullPath,
+        requested,
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    var cataloged = store.ContainsFile(fullPath) || (sameFile && store.ContainsFile(requested));
+    var libraries = store.ListLibraries().Select(library => library.Path);
+    if (!access.CanReadMedia(fullPath, libraries, cataloged))
+    {
+        failure = Results.Json(
+            new { error = "Ese archivo no está en una carpeta abierta ni en el catálogo." },
+            statusCode: StatusCodes.Status403Forbidden);
+        return false;
+    }
+
+    if (!File.Exists(fullPath))
+    {
+        failure = Results.NotFound(new { error = "No existe el archivo multimedia solicitado." });
+        return false;
+    }
+
+    return true;
+}
+
+static IResult ServeBrandLogo(HttpContext http, string path)
 {
     if (!File.Exists(path))
         return Results.NotFound();
 
-    var contentType = path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
-        ? "image/svg+xml"
-        : "image/png";
-    return Results.File(path, contentType);
+    var svg = path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase);
+    http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    if (svg)
+        http.Response.Headers["Content-Security-Policy"] = "sandbox; default-src 'none'; script-src 'none'";
+
+    return Results.File(path, svg ? "image/svg+xml" : "image/png");
 }
 
 static IResult ServeBrandIcon(string path)
@@ -196,5 +354,7 @@ static IResult ServeBrandIcon(string path)
         return Results.NotFound();
     return Results.File(path, "image/x-icon");
 }
+
+sealed record HostRequest(string? Host);
 
 public partial class Program;

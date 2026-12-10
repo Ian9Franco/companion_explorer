@@ -51,10 +51,7 @@ public sealed class ThumbnailService : IThumbnailSource
         var etag = $"\"{cacheKey}\"";
 
         if (string.Equals(fileInfo.Extension, ".svg", StringComparison.OrdinalIgnoreCase))
-        {
-            var svgBytes = await File.ReadAllBytesAsync(fullPath, cancellationToken);
-            return new ThumbnailResult(svgBytes, "image/svg+xml", etag);
-        }
+            return null;
 
         var cacheFilePath = Path.Combine(_cacheDirectory, $"{cacheKey}.jpg");
         if (File.Exists(cacheFilePath))
@@ -121,7 +118,10 @@ public sealed class ThumbnailService : IThumbnailSource
 
             var srcWidth = codec.Info.Width;
             var srcHeight = codec.Info.Height;
-            if (srcWidth <= 0 || srcHeight <= 0)
+            if (srcWidth <= 0 || srcHeight <= 0 || srcWidth > 16_384 || srcHeight > 16_384)
+                return null;
+
+            if ((long)srcWidth * srcHeight > 40_000_000)
                 return null;
 
             using var original = SKBitmap.Decode(codec);

@@ -15,7 +15,7 @@ public sealed record LibraryDto(
     int ScannedCount,
     string? Error);
 
-public sealed record PathRequest(string? Path);
+public sealed record PathRequest(string? Path, bool? Confirm);
 
 public sealed record NameRequest(string? Name);
 
@@ -35,13 +35,31 @@ public static class CatalogEndpoints
             });
         });
 
-        app.MapPost("/libraries", (PathRequest request, CatalogStore store, CatalogScanWorker worker) =>
+        app.MapPost("/libraries", (PathRequest request, CatalogStore store, CatalogScanWorker worker, MediaAccessGate access) =>
         {
             if (string.IsNullOrWhiteSpace(request.Path))
                 return Results.BadRequest(new { error = "La ruta de la biblioteca es obligatoria." });
 
+            if (MediaAccessGate.IsDevicePath(request.Path))
+                return Results.BadRequest(new { error = "Esa ruta no se puede catalogar." });
+
+            if (access.TryGetBlockedUncHost(request.Path, out var host))
+            {
+                if (request.Confirm != true)
+                    return Results.Json(
+                        new { error = "Confirmá antes de catalogar un equipo de red. Windows puede identificarte ante ese servidor.", code = MediaAccessGate.UncApprovalCode },
+                        statusCode: StatusCodes.Status409Conflict);
+
+                access.ApproveHost(host);
+            }
+
             try
             {
+                if (!UncPaths.IsUnc(request.Path) && MediaAccessGate.IsDriveRoot(FolderExplorer.NormalizePath(request.Path)) && request.Confirm != true)
+                    return Results.Json(
+                        new { error = "Confirmá antes de catalogar la raíz de un disco.", code = MediaAccessGate.ConfirmCode },
+                        statusCode: StatusCodes.Status409Conflict);
+
                 var result = store.AddLibrary(request.Path);
                 foreach (var absorbed in result.AbsorbedLibraryIds)
                     worker.Cancel(absorbed);

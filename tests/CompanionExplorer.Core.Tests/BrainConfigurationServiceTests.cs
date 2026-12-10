@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CompanionExplorer.Core.Search;
 
 namespace CompanionExplorer.Core.Tests;
@@ -25,26 +26,40 @@ public class BrainConfigurationServiceTests
         Assert.NotEmpty(view.AvailableBundles);
         Assert.Contains(view.ProviderOptions, p => p.Id == "openai" && !p.Implemented);
         Assert.False(view.ProviderKeyConfigured);
+        var json = JsonSerializer.Serialize(view, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+        Assert.DoesNotContain("settingsPath", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("providerApiKey", json, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
     public async Task Puede_guardar_proveedor_y_api_key_sin_devolverla()
     {
         var service = CreateService(out var dataDir);
-        var view = await service.ApplyPatchAsync(
-            new BrainSettingsPatch(
-                Embedder: BrainSettings.EmbedderProvider,
-                LocalBundleId: "companion-brain-v1",
-                Provider: new BrainProviderPrefs("openai", "text-embedding-3-small"),
-                ProviderApiKey: "sk-local-test",
-                ClearProviderApiKey: null),
-            CancellationToken.None);
+        var patch = new BrainSettingsPatch(
+            Embedder: BrainSettings.EmbedderProvider,
+            LocalBundleId: "companion-brain-v1",
+            Provider: new BrainProviderPrefs("openai", "text-embedding-3-small"),
+            ProviderApiKey: "sk-local-test",
+            ClearProviderApiKey: null);
+
+        if (!OperatingSystem.IsWindows())
+        {
+            await Assert.ThrowsAsync<PlatformNotSupportedException>(() => service.ApplyPatchAsync(patch, CancellationToken.None));
+            Assert.False(File.Exists(Path.Combine(dataDir, "brain.provider.key")));
+            Assert.False(File.Exists(Path.Combine(dataDir, "brain.provider.key.aes")));
+            return;
+        }
+
+        var view = await service.ApplyPatchAsync(patch, CancellationToken.None);
+        var json = JsonSerializer.Serialize(view, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
 
         Assert.Equal(BrainSettings.EmbedderProvider, view.Embedder);
         Assert.True(view.ProviderKeyConfigured);
         Assert.True(view.ProviderKeyStoredOnDisk);
         Assert.True(File.Exists(Path.Combine(dataDir, "brain.settings.json")));
         Assert.True(File.Exists(Path.Combine(dataDir, "brain.provider.key")));
+        Assert.DoesNotContain("sk-local-test", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("providerApiKey", json, StringComparison.OrdinalIgnoreCase);
         Assert.False(view.ProviderImplemented);
     }
 }

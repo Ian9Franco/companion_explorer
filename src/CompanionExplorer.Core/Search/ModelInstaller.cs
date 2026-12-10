@@ -1,5 +1,4 @@
 using System.Net.Http;
-using System.Security.Cryptography;
 
 namespace CompanionExplorer.Core.Search;
 
@@ -35,7 +34,7 @@ public sealed class ModelInstaller
             var missing = BuildStatus(
                 ModelInstallPhase.NotConfigured,
                 null,
-                $"No hay manifest en {ModelPaths.ManifestPath}. El release debe incluir models/manifest.json.");
+                "No hay manifest de modelos. El release debe incluir models/manifest.json.");
             SetStatus(missing);
             return Task.FromResult(missing);
         }
@@ -45,8 +44,12 @@ public sealed class ModelInstaller
 
     public async Task<ModelInstallStatus> EnsureBundleAsync(string bundleId, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(bundleId))
-            throw new ArgumentException("El id del bundle es obligatorio.", nameof(bundleId));
+        if (!ModelDownloadRules.IsSafeSegment(bundleId))
+        {
+            var badId = BuildStatus(ModelInstallPhase.NotConfigured, null, "Id de bundle inválido.");
+            SetStatus(badId);
+            return badId;
+        }
 
         lock (_gate)
         {
@@ -63,7 +66,7 @@ public sealed class ModelInstaller
             var missing = BuildStatus(
                 ModelInstallPhase.NotConfigured,
                 null,
-                $"No hay manifest en {ModelPaths.ManifestPath}.");
+                "No hay manifest de modelos.");
             SetStatus(missing);
             return missing;
         }
@@ -80,7 +83,19 @@ public sealed class ModelInstaller
             return bad;
         }
 
-        if (ModelManifestIO.BundleIsComplete(bundle))
+        string bundleDir;
+        try
+        {
+            bundleDir = ModelPaths.BundleDirectory(bundle.Id);
+        }
+        catch (ArgumentException)
+        {
+            var badDir = BuildStatus(ModelInstallPhase.NotConfigured, null, "Id de bundle inválido.");
+            SetStatus(badDir);
+            return badDir;
+        }
+
+        if (ModelManifestIO.HashesMatch(bundle))
         {
             var ready = BuildStatus(
                 ModelInstallPhase.Ready,
@@ -90,54 +105,68 @@ public sealed class ModelInstaller
             return ready;
         }
 
-        var filesNeedingDownload = bundle.Files.Where(f => !File.Exists(Path.Combine(ModelPaths.BundleDirectory(bundle.Id), f.Name))).ToList();
-        var downloadable = filesNeedingDownload.Where(f => !string.IsNullOrWhiteSpace(f.Url)).ToList();
+        var filesNeedingDownload = bundle.Files
+            .Where(f => !FileMatches(bundleDir, f))
+            .ToList();
 
-        if (downloadable.Count < filesNeedingDownload.Count)
+        if (filesNeedingDownload.Any(f =>
+                !ModelDownloadRules.IsSafeSegment(f.Name) ||
+                !ModelDownloadRules.IsSha256(f.Sha256) ||
+                !ModelDownloadRules.IsAllowedUrl(f.Url)))
         {
             var missing = BuildStatus(
                 ModelInstallPhase.Missing,
                 bundle.Id,
-                "Faltan archivos ONNX. El build de release debe prefetch o completar las URLs en manifest.json.");
+                "Faltan archivos ONNX con URL https y SHA-256. El release debe completar manifest.json.");
             SetStatus(missing);
             return missing;
         }
 
         SetStatus(BuildStatus(ModelInstallPhase.Downloading, bundle.Id, "Descargando modelo visual…"));
+        Directory.CreateDirectory(bundleDir);
 
-        Directory.CreateDirectory(ModelPaths.BundleDirectory(bundle.Id));
-
-        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
-        foreach (var file in downloadable)
+        using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+        {
+            Timeout = TimeSpan.FromMinutes(30)
+        };
+        foreach (var file in filesNeedingDownload)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var target = Path.Combine(ModelPaths.BundleDirectory(bundle.Id), file.Name);
+            var target = Path.Combine(bundleDir, file.Name);
             var temp = target + ".download";
+            var source = new Uri(file.Url!);
 
-            await using (var stream = await http.GetStreamAsync(file.Url!, cancellationToken))
-            await using (var fileStream = File.Create(temp))
+            try
             {
-                await stream.CopyToAsync(fileStream, cancellationToken);
-            }
+                await GuardedDownload.DownloadAsync(
+                    http,
+                    source,
+                    temp,
+                    ModelDownloadRules.MaxBytes,
+                    uri => ModelDownloadRules.IsAllowedUrl(uri.AbsoluteUri, source.IdnHost),
+                    cancellationToken);
 
-            if (!string.IsNullOrWhiteSpace(file.Sha256) &&
-                !string.Equals(ComputeSha256Hex(temp), file.Sha256, StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(Sha256File.Compute(temp), file.Sha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    File.Delete(temp);
+                    var corrupt = BuildStatus(ModelInstallPhase.Missing, bundle.Id, $"Checksum inválido en {file.Name}.");
+                    SetStatus(corrupt);
+                    return corrupt;
+                }
+
+                if (File.Exists(target))
+                    File.Delete(target);
+                File.Move(temp, target);
+            }
+            catch
             {
-                File.Delete(temp);
-                var corrupt = BuildStatus(
-                    ModelInstallPhase.Missing,
-                    bundle.Id,
-                    $"Checksum inválido en {file.Name}.");
-                SetStatus(corrupt);
-                return corrupt;
+                if (File.Exists(temp))
+                    File.Delete(temp);
+                throw;
             }
-
-            if (File.Exists(target))
-                File.Delete(target);
-            File.Move(temp, target);
         }
 
-        if (!ModelManifestIO.BundleIsComplete(bundle))
+        if (!ModelManifestIO.HashesMatch(bundle))
         {
             var partial = BuildStatus(ModelInstallPhase.Missing, bundle.Id, "La descarga no completó todos los archivos.");
             SetStatus(partial);
@@ -157,16 +186,20 @@ public sealed class ModelInstaller
             ActiveBundleId: bundleId,
             Message: message);
 
+    private static bool FileMatches(string bundleDir, ModelFileSpec file)
+    {
+        if (!ModelDownloadRules.IsSafeSegment(file.Name) || !ModelDownloadRules.IsSha256(file.Sha256))
+            return false;
+
+        var path = Path.Combine(bundleDir, file.Name);
+        return File.Exists(path) &&
+            string.Equals(Sha256File.Compute(path), file.Sha256, StringComparison.OrdinalIgnoreCase);
+    }
+
     private void SetStatus(ModelInstallStatus status)
     {
         lock (_gate)
             _status = status;
     }
 
-    private static string ComputeSha256Hex(string filePath)
-    {
-        using var sha = SHA256.Create();
-        using var stream = File.OpenRead(filePath);
-        return Convert.ToHexString(sha.ComputeHash(stream));
-    }
 }

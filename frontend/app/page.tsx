@@ -32,9 +32,11 @@ import {
   RootEntry,
   SortKey,
   View,
+  ApiError,
   api,
   brandLogoUrl,
-  catalogParams
+  catalogParams,
+  uncHost
 } from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import { formatCount, lastSegment } from "../lib/format";
@@ -379,9 +381,9 @@ export default function ExplorerPage() {
   // Alta, baja y colecciones. El disco no se toca: solo cambian filas del catálogo.
 
   const addLibrary = useCallback(
-    async (path: string) => {
+    async (path: string, confirm = false) => {
       try {
-        const result = await api.addLibrary(path);
+        const result = await api.addLibrary(path, confirm);
         await refreshLibraries();
         setScanning(true);
         navigate({ type: "library", id: result.library.id });
@@ -393,6 +395,20 @@ export default function ExplorerPage() {
               : `Catalogando «${result.library.name}» en segundo plano.`
         });
       } catch (error) {
+        if (
+          !confirm &&
+          error instanceof ApiError &&
+          (error.code === "confirm-required" || error.code === "unc-approval-required")
+        ) {
+          setConfirm({
+            title: "Catalogar esta ubicación",
+            body: error.message,
+            confirmLabel: "Catalogar",
+            danger: true,
+            run: () => addLibrary(path, true)
+          });
+          return;
+        }
         toast({ tone: "error", message: messageOf(error) });
       }
     },
@@ -843,6 +859,7 @@ export default function ExplorerPage() {
                         key={`${stage}-${viewKey}`}
                         stage={stage}
                         error={source.error}
+                        errorCode={isFolder ? folderData.errorCode : null}
                         view={view}
                         scanning={viewScanning}
                         hasFilters={hasFilters}
@@ -856,6 +873,16 @@ export default function ExplorerPage() {
                         onRecursive={() => setRecursive(true)}
                         onRetry={() => setRefreshToken((t) => t + 1)}
                         onBrowse={() => setPicker("browse")}
+                        onConnect={
+                          view.type === "folder"
+                            ? async () => {
+                                const host = uncHost(view.path);
+                                if (!host) return;
+                                await api.approveNetwork(host);
+                                setRefreshToken((t) => t + 1);
+                              }
+                            : undefined
+                        }
                       />
                     )}
                   </AnimatePresence>
@@ -982,6 +1009,7 @@ export default function ExplorerPage() {
 type EmptyStateProps = {
   stage: "error" | "empty";
   error: string | null;
+  errorCode?: string | null;
   view: View;
   scanning: boolean;
   hasFilters: boolean;
@@ -992,6 +1020,7 @@ type EmptyStateProps = {
   onRecursive: () => void;
   onRetry: () => void;
   onBrowse: () => void;
+  onConnect?: () => void;
 };
 
 function EmptyState(props: EmptyStateProps) {
@@ -1004,7 +1033,12 @@ function EmptyState(props: EmptyStateProps) {
     icon = <TriangleAlert size={30} />;
     heading = props.view.type === "folder" ? "No se pudo abrir la carpeta" : "No se pudo leer el catálogo";
     body = props.error ?? "";
-    action = props.view.type === "folder" ? { label: "Elegir otra carpeta", run: props.onBrowse } : { label: "Reintentar", run: props.onRetry };
+    action =
+      props.view.type === "folder" && props.errorCode === "unc-approval-required" && props.onConnect
+        ? { label: "Conectar", run: props.onConnect }
+        : props.view.type === "folder"
+          ? { label: "Elegir otra carpeta", run: props.onBrowse }
+          : { label: "Reintentar", run: props.onRetry };
   } else if (props.scanning) {
     icon = <Sparkles size={30} />;
     heading = "Indexando…";

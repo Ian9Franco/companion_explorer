@@ -189,7 +189,7 @@ export function Toolbar(props: ToolbarProps) {
           {props.brainMode && props.brainStatus ? (
             <span
               className="brain-status-pill"
-              title={`${props.brainStatus.message}\n${props.brainStatus.modelsDirectory}`}
+              title={props.brainStatus.message}
             >
               {props.brainStatus.modelInstallPhase === "ready"
                 ? "Búsqueda visual · modelo listo"

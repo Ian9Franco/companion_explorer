@@ -30,7 +30,8 @@ En el front, `NEXT_PUBLIC_API_URL` apunta acá. Todas las respuestas de error us
 | Método | Ruta | Descripción |
 |--------|------|-------------|
 | GET | `/libraries` | Lista bibliotecas y estado de escaneo |
-| POST | `/libraries` | Cuerpo `{ "path": "..." }` — registra raíz; `201` nueva, `200` existente, `409` anidada |
+| POST | `/libraries` | Cuerpo `{ "path": "...", "confirm": false }`. La raíz de un disco o un UNC sin `confirm: true` responde 409 y no escanea. `201` nueva, `200` existente, `409` anidada o pendiente de confirmación |
+| POST | `/network/approve` | `{ "host": "servidor" }`. Habilita ese equipo UNC en la sesión. No abre la red por sí solo |
 | POST | `/libraries/{id}/scan` | Encola rescan — `202` |
 | DELETE | `/libraries/{id}` | Quita del catálogo; disco intacto |
 | GET | `/catalog/files` | Página de medios (ver abajo) |
@@ -87,7 +88,7 @@ Detalle de campos: tipos en `frontend/lib/api.ts` (`BrainStatus`, `BrainSettings
 |--------|------|-------------|
 | GET | `/app/version` | Versión embebida |
 | GET | `/app/update` | Compara con GitHub Releases |
-| POST | `/app/update/download` | Descarga instalador; Host puede cerrar con `quit-for-update` |
+| POST | `/app/update/download` | Descarga `CompanionExplorer-Setup.exe`, verifica firma y SHA-256 si está publicado, y lo lanza. Responde `{ "started": true }` sin la ruta local |
 
 Usado por el panel “Actualizar” en la sidebar en builds de release.
 
@@ -103,15 +104,22 @@ Orígenes permitidos incluyen:
 
 El objeto `api` en `frontend/lib/api.ts` envuelve todas las rutas anteriores y comparte tipos con la UI. Mantener este archivo alineado con cambios en `Program.cs`, `CatalogEndpoints.cs`, `BrainEndpoints.cs` y `AppEndpoints.cs`.
 
+## Token
+
+Todas las rutas, `/health` incluido, exigen `Authorization: Bearer`. La cookie `ce_media` (`SameSite=Strict`) vale para `GET` y `HEAD`, no para `POST`. El token lo genera el Host; en desarrollo está en `%LocalAppData%\CompanionExplorer\api.token`. No es un ajuste del usuario.
+
 ## Ejemplos rápidos
 
 ```powershell
+$tok = Get-Content "$env:LOCALAPPDATA\CompanionExplorer\api.token"
+$h = @{ Authorization = "Bearer $tok" }
+
 # Marca
-Invoke-RestMethod http://127.0.0.1:5080/brand
+Invoke-RestMethod http://127.0.0.1:5080/brand -Headers $h
 
 # Logo manual (guardar a archivo)
-Invoke-WebRequest "http://127.0.0.1:5080/brand/logo/manual" -OutFile logo.png
+Invoke-WebRequest "http://127.0.0.1:5080/brand/logo/manual" -Headers $h -OutFile logo.png
 
 # Bibliotecas
-Invoke-RestMethod http://127.0.0.1:5080/libraries
+Invoke-RestMethod http://127.0.0.1:5080/libraries -Headers $h
 ```

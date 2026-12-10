@@ -43,10 +43,15 @@ El front llama al API con `NEXT_PUBLIC_API_URL` (por defecto `http://127.0.0.1:5
 
 ## Comprobar que el núcleo responde
 
+En Development el API escribe el token en `%LocalAppData%\CompanionExplorer\api.token` la primera vez que arranca. Sin ese token, `/health` responde 401. No lo pongas en el front ni en `NEXT_PUBLIC_*`.
+
 ```powershell
-Invoke-WebRequest http://127.0.0.1:5080/health -UseBasicParsing
-Invoke-WebRequest http://127.0.0.1:5080/brand -UseBasicParsing
+$tok = Get-Content "$env:LOCALAPPDATA\CompanionExplorer\api.token"
+Invoke-RestMethod http://127.0.0.1:5080/health -Headers @{ Authorization = "Bearer $tok" }
+Invoke-RestMethod http://127.0.0.1:5080/brand -Headers @{ Authorization = "Bearer $tok" }
 ```
+
+`npm run dev` levanta un proxy en `127.0.0.1:5081` que lee ese archivo y agrega el encabezado. El navegador habla con el proxy; el token no queda en el bundle.
 
 ## Tests
 

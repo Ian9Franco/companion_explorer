@@ -150,9 +150,37 @@ public sealed class CatalogScanner(CatalogStore store)
                 }
                 else if (entry is FileInfo file)
                 {
+                    if (EscapesLibrary(file, root.FullName))
+                        continue;
+
                     yield return file;
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Un enlace cuyo destino sale de la biblioteca no se indexa.
+    /// Un placeholder (el destino no se puede leer como enlace) se queda.
+    /// </summary>
+    private static bool EscapesLibrary(FileInfo file, string rootFull)
+    {
+        if (!file.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            return false;
+
+        try
+        {
+            var target = file.ResolveLinkTarget(returnFinalTarget: false);
+            if (target is null)
+                return false;
+
+            var full = Path.GetFullPath(target.FullName);
+            var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootFull)) + Path.DirectorySeparatorChar;
+            return !full.StartsWith(root, CatalogStore.PathComparison);
+        }
+        catch (IOException)
+        {
+            return false;
         }
     }
 

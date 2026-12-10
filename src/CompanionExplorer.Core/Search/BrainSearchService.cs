@@ -6,7 +6,6 @@ public sealed record BrainStatus(
     bool EmbedderReady,
     string? ModelId,
     int IndexedVectors,
-    string ModelsDirectory,
     string ModelInstallPhase,
     string? Message);
 
@@ -47,7 +46,6 @@ public sealed class BrainSearchService
             EmbedderReady: _embedder.IsReady,
             ModelId: modelId,
             IndexedVectors: 0,
-            ModelsDirectory: install.ModelsDirectory,
             ModelInstallPhase: install.Phase.ToString().ToLowerInvariant(),
             Message: CombineMessages(install.Message,
                 "Los modelos viven junto al programa (carpeta models/), no en AppData."));

@@ -59,4 +59,45 @@ public static class ModelManifestIO
 
         return bundle.Files.Count > 0;
     }
+
+    public static bool HashesMatch(ModelBundleSpec bundle)
+    {
+        if (!ModelDownloadRules.IsSafeSegment(bundle.Id) || bundle.Files.Count == 0)
+            return false;
+
+        string dir;
+        try
+        {
+            dir = ModelPaths.BundleDirectory(bundle.Id);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+
+        foreach (var file in bundle.Files)
+        {
+            if (!ModelDownloadRules.IsSafeSegment(file.Name) || !ModelDownloadRules.IsSha256(file.Sha256))
+                return false;
+
+            var path = Path.Combine(dir, file.Name);
+            if (!File.Exists(path))
+                return false;
+
+            if (!string.Equals(Sha256File.Compute(path), file.Sha256, StringComparison.OrdinalIgnoreCase))
+                return false;
+        }
+
+        return true;
+    }
+}
+
+public static class Sha256File
+{
+    public static string Compute(string filePath)
+    {
+        using var sha = System.Security.Cryptography.SHA256.Create();
+        using var stream = File.OpenRead(filePath);
+        return Convert.ToHexString(sha.ComputeHash(stream));
+    }
 }

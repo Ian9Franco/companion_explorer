@@ -23,7 +23,7 @@ import {
   ZoomIn,
   ZoomOut
 } from "lucide-react";
-import { MediaItem, fileUrl, thumbUrl } from "../../lib/api";
+import { MediaItem, fileUrl, openOriginal, thumbUrl } from "../../lib/api";
 import { formatBytes, formatFullDate } from "../../lib/format";
 import { ease, spring } from "../../lib/motion";
 import { MediaSource } from "../../lib/sources";
@@ -372,9 +372,9 @@ export function MediaViewer({
           >
             <Info size={17} />
           </button>
-          <a className="icon-button" href={fileUrl(item.path)} target="_blank" rel="noreferrer" aria-label="Abrir original">
+          <button type="button" className="icon-button" onClick={() => void openOriginal(item.path)} aria-label="Abrir original">
             <ExternalLink size={16} />
-          </a>
+          </button>
           <button type="button" className="icon-button" onClick={close} aria-label="Cerrar (Esc)">
             <X size={18} />
           </button>

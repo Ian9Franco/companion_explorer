@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
@@ -10,6 +11,7 @@ namespace CompanionExplorer.Host;
 public partial class MainWindow : Window
 {
     private BrandStore? _brandStore;
+    private bool _allowDevLocal;
 
     public MainWindow()
     {
@@ -31,35 +33,76 @@ public partial class MainWindow : Window
             Title = "Companion Explorer";
         }
 
-        await Vista.EnsureCoreWebView2Async();
-        Vista.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
+        var userData = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "CompanionExplorer",
+            "webview");
+        Directory.CreateDirectory(userData);
+        var environment = await CoreWebView2Environment.CreateAsync(null, userData);
+        await Vista.EnsureCoreWebView2Async(environment);
+
+        var core = Vista.CoreWebView2;
+        var devSwitch = string.Equals(Environment.GetEnvironmentVariable("COMPANION_DEV_WEB"), "1", StringComparison.Ordinal);
+        core.Settings.AreDevToolsEnabled = devSwitch;
+        core.Settings.IsStatusBarEnabled = false;
+        core.Settings.AreDefaultScriptDialogsEnabled = false;
 
         var configuredUrl = Environment.GetEnvironmentVariable("COMPANION_WEB_URL");
-        if (!string.IsNullOrWhiteSpace(configuredUrl))
-        {
-            Vista.Source = new Uri(configuredUrl);
-            return;
-        }
-
         var staticDir = FindStaticExportDirectory();
-        if (staticDir is not null)
+        string? startUrl = null;
+
+        if (devSwitch && WebViewNavigation.IsDevOverride(configuredUrl))
         {
-            Vista.CoreWebView2.SetVirtualHostNameToFolderMapping(
+            _allowDevLocal = true;
+            startUrl = configuredUrl;
+        }
+        else if (staticDir is not null)
+        {
+            core.SetVirtualHostNameToFolderMapping(
                 "companion.local",
                 staticDir,
-                CoreWebView2HostResourceAccessKind.Allow);
-            Vista.Source = new Uri("https://companion.local/index.html");
-            return;
+                CoreWebView2HostResourceAccessKind.DenyCors);
+            startUrl = "https://companion.local/index.html";
+        }
+        else
+        {
+            _allowDevLocal = true;
+            startUrl = "http://localhost:3000";
         }
 
-        Vista.Source = new Uri("http://localhost:3000");
+        var token = ApiLifetime.Token ?? ApiTokenFile.LoadOrCreate();
+        await core.AddScriptToExecuteOnDocumentCreatedAsync(TokenScript(token));
+        IssueLoopbackCookie(core, token);
+        core.AddWebResourceRequestedFilter("http://127.0.0.1:5080/*", CoreWebView2WebResourceContext.All);
+        core.WebResourceRequested += (_, args) =>
+        {
+            args.Request.Headers.SetHeader("Authorization", $"{ApiAccessToken.Scheme} {token}");
+        };
+
+        core.NavigationStarting += (_, args) =>
+        {
+            if (!WebViewNavigation.IsAllowed(args.Uri, _allowDevLocal))
+                args.Cancel = true;
+        };
+        core.NewWindowRequested += (_, args) =>
+        {
+            args.Handled = true;
+        };
+        core.WebMessageReceived += OnWebMessageReceived;
+        Vista.Source = new Uri(startUrl!);
     }
 
     private void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
+        if (!WebViewNavigation.IsAllowed(e.Source, _allowDevLocal))
+            return;
+
         var message = e.TryGetWebMessageAsString();
         if (string.Equals(message, "quit-for-update", StringComparison.Ordinal))
         {
+            if (!WebViewNavigation.IsQuitOrigin(e.Source, _allowDevLocal))
+                return;
+
             Application.Current.Shutdown();
             return;
         }
@@ -79,9 +122,18 @@ public partial class MainWindow : Window
             }
         }
 
-        if (!string.Equals(message, "pick-folder", StringComparison.Ordinal))
+        if (string.Equals(message, "pick-folder", StringComparison.Ordinal))
+        {
+            PickFolder();
             return;
+        }
 
+        if (TryReadOpenFile(message, out var path))
+            OpenMediaFile(path);
+    }
+
+    private void PickFolder()
+    {
         var dialog = new OpenFolderDialog
         {
             Title = "Elegir carpeta para explorar"
@@ -97,6 +149,80 @@ public partial class MainWindow : Window
             Vista.CoreWebView2.PostWebMessageAsJson(payload);
         }
     }
+
+    private static bool TryReadOpenFile(string message, out string path)
+    {
+        path = string.Empty;
+        if (string.IsNullOrWhiteSpace(message) || !message.TrimStart().StartsWith('{'))
+            return false;
+
+        try
+        {
+            using var doc = JsonDocument.Parse(message);
+            if (!doc.RootElement.TryGetProperty("type", out var type) ||
+                !string.Equals(type.GetString(), "open-file", StringComparison.Ordinal))
+                return false;
+            if (!doc.RootElement.TryGetProperty("path", out var pathElement))
+                return false;
+            path = pathElement.GetString() ?? string.Empty;
+            return !string.IsNullOrWhiteSpace(path);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static void OpenMediaFile(string path)
+    {
+        if (MediaAccessGate.IsDevicePath(path))
+            return;
+
+        string full;
+        try
+        {
+            full = FolderExplorer.NormalizePath(path);
+        }
+        catch (ArgumentException)
+        {
+            return;
+        }
+
+        if (!MediaTypes.TryGetKind(full, out _))
+            return;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = full,
+                UseShellExecute = true
+            });
+        }
+        catch
+        {
+            // El visor sigue abierto si Windows no tiene con qué abrir el archivo.
+        }
+    }
+
+    private static void IssueLoopbackCookie(CoreWebView2 core, string token)
+    {
+        var cookie = core.CookieManager.CreateCookie(ApiAccessToken.CookieName, token, "127.0.0.1", "/");
+        cookie.SameSite = CoreWebView2CookieSameSiteKind.Strict;
+        cookie.IsHttpOnly = true;
+        cookie.IsSecure = false;
+        cookie.Expires = DateTime.UtcNow.AddDays(30);
+        core.CookieManager.AddOrUpdateCookie(cookie);
+    }
+
+    private static string TokenScript(string token) =>
+        $$"""
+        (() => {
+          const host = location.hostname;
+          if (host !== "companion.local" && host !== "localhost" && host !== "127.0.0.1") return;
+          window.__COMPANION_TOKEN = "{{token}}";
+        })();
+        """;
 
     private static string? FindStaticExportDirectory()
     {

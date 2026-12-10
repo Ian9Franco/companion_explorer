@@ -69,14 +69,11 @@ El front construye URLs absolutas con `NEXT_PUBLIC_API_URL` (`brandLogoUrl()` en
 - **Favicon**: `page.tsx` inserta `<link rel="icon">` apuntando al logo activo.
 - **Host**: `MainWindow` y `BrandIcons` cambian icono de ventana al recibir `brain-mode:*` por WebView.
 
-## Añadir una marca nueva
+## Qué ids acepta el programa
 
-1. Crear `brands/mimarca/brand.json` con `id` coherente.
-2. Añadir `logo.svg` como mínimo; opcionalmente PNG e ICO por modo.
-3. Copiar `brands/` en el stage de release (`build-release.ps1` ya lo hace para las existentes).
-4. Arrancar con `COMPANION_BRAND=mimarca`.
+`BrandSelection` solo deja pasar `companion` y `fanger`. Si la variable falta o está vacía, la marca es `companion`. `Fanger` y `fanger` son la misma. Cualquier otro valor, incluidas barras y `..`, aborta el arranque y no se usa para armar una ruta.
 
-No hace falta recompilar el front: los assets los sirve el API.
+Una carpeta nueva bajo `brands/` no se carga sola. Hay que agregarla a la lista en código. Los assets de las dos marcas que ya existen los sigue sirviendo el API, sin recompilar el front.
 
 ## Herramientas
 

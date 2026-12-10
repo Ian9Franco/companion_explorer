@@ -11,8 +11,11 @@ public sealed class BrandStore
 
     public BrandStore(string repoRoot, string? brandId)
     {
-        var id = string.IsNullOrWhiteSpace(brandId) ? "companion" : brandId.Trim().ToLowerInvariant();
-        var dir = Path.Combine(repoRoot, "brands", id);
+        var id = BrandSelection.ResolveId(brandId);
+        var dir = Path.GetFullPath(Path.Combine(repoRoot, "brands", id));
+        if (!BrandRoots.IsInside(dir, Path.Combine(repoRoot, "brands")))
+            throw new ArgumentException($"Marca no permitida: '{id}'.", nameof(brandId));
+        BrandDirectory = dir;
         var manifest = Path.Combine(dir, "brand.json");
         if (!File.Exists(manifest))
             throw new ArgumentException($"No existe la marca '{id}' en brands/{id}/brand.json.", nameof(brandId));
@@ -33,6 +36,8 @@ public sealed class BrandStore
 
     public Brand Current { get; }
 
+    public string BrandDirectory { get; }
+
     /// <summary>Marca legacy (<c>logo.svg</c>).</summary>
     public string LogoPath { get; }
 
@@ -52,6 +57,6 @@ public sealed class BrandStore
 
     public static BrandStore Load(string startDirectory, string? brandId = null)
     {
-        return new BrandStore(RepoRoot.Find(startDirectory), brandId);
+        return new BrandStore(BrandRoots.Find(startDirectory), brandId);
     }
 }
