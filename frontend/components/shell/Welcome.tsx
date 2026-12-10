@@ -2,7 +2,8 @@
 
 import { motion } from "motion/react";
 import { FolderOpen, History, LibraryBig, RefreshCw, ServerOff } from "lucide-react";
-import { Brand, RootEntry, brandLogoUrl } from "../../lib/api";
+import { Brand, RootEntry } from "../../lib/api";
+import { BrandLogo } from "./BrandLogo";
 import { lastSegment } from "../../lib/format";
 import { rise, stagger } from "../../lib/motion";
 
@@ -19,8 +20,6 @@ type WelcomeProps = {
 };
 
 export function Welcome({ brand, brainMode = false, offline, roots, recents, onRetry, onAddLibrary, onBrowse, onOpenFolder }: WelcomeProps) {
-  const logo = brandLogoUrl(brand, brainMode);
-
   return (
     <motion.main
       className="welcome"
@@ -31,7 +30,7 @@ export function Welcome({ brand, brainMode = false, offline, roots, recents, onR
       <div className="welcome-glow" />
       <motion.div className="welcome-hero" variants={stagger(0.07, 0.05)} initial="hidden" animate="visible" exit="exit">
         <motion.div variants={rise} className="welcome-logo">
-          {logo ? <img key={logo} src={logo} alt="" className="brand-logo" /> : <span className="sidebar-logo-fallback" />}
+          <BrandLogo brand={brand} brainMode={brainMode} className="brand-logo" />
         </motion.div>
         <motion.h1 variants={rise}>{brand?.preloadTitle ?? "Companion"}</motion.h1>
 

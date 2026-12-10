@@ -25,6 +25,21 @@ public class BrandStoreTests
         Assert.EndsWith("logo-brain.png", store.LogoBrainPath);
         Assert.EndsWith("app-icon-manual.ico", store.IconManualPath);
         Assert.EndsWith("app-icon-brain.ico", store.IconBrainPath);
+        Assert.EndsWith("logo-manual-v2.gif", store.LogoManualAnimatedPath);
+        Assert.EndsWith("logo-brain-animado-v2.gif", store.LogoBrainAnimatedPath);
+        Assert.Equal(3600, store.LogoManualAnimatedMs);
+        Assert.Equal(3400, store.LogoBrainAnimatedMs);
+    }
+
+    [Fact]
+    public void Sin_gif_el_logo_queda_quieto()
+    {
+        using var root = new TempRepo();
+        var store = BrandStore.Load(root.Path, "fanger");
+        Assert.Null(store.LogoManualAnimatedPath);
+        Assert.Null(store.LogoManualAnimatedMs);
+        Assert.Null(store.LogoBrainAnimatedPath);
+        Assert.Null(store.LogoBrainAnimatedMs);
     }
 
     [Fact]

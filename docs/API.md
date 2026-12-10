@@ -9,7 +9,9 @@ En el front, `NEXT_PUBLIC_API_URL` apunta acá. Todas las respuestas de error us
 | Método | Ruta | Descripción |
 |--------|------|-------------|
 | GET | `/health` | El núcleo responde; incluye marca activa |
-| GET | `/brand` | Metadatos: nombres, URLs relativas de logos |
+| GET | `/brand` | Metadatos: nombres, URLs de los PNG y, si existen, del GIF de una pasada (`logoManualAnimatedUrl` / `logoBrainAnimatedUrl` + duración en ms) |
+| GET | `/brand/logo/manual/animated` | GIF del modo manual (`image/gif`). 404 si la marca no lo trae |
+| GET | `/brand/logo/brain/animated` | GIF del modo cerebro |
 | GET | `/brand/logo` | Logo modo manual (alias) |
 | GET | `/brand/logo/manual` | Logo explorador |
 | GET | `/brand/logo/brain` | Logo modo cerebro |

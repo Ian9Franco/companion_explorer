@@ -2,6 +2,8 @@ name: Release Companion Explorer
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
   workflow_dispatch:
@@ -20,8 +22,16 @@ concurrency:
 jobs:
   build-and-release:
     name: Build Windows installer & publish release
+    # Un tag creado por este mismo workflow no vuelve a compilar.
+    if: github.event_name != 'push' || github.ref_type != 'tag' || github.actor != 'github-actions[bot]'
     runs-on: windows-latest
     steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.ref }}
+
       - name: Resolve release tag
         id: release
         shell: pwsh
@@ -31,22 +41,28 @@ jobs:
           RELEASE_REF_NAME: ${{ github.ref_name }}
           RELEASE_INPUT_TAG: ${{ inputs.tag_name }}
         run: |
-          $tag = if ($env:RELEASE_EVENT -eq 'workflow_dispatch') {
-            $env:RELEASE_INPUT_TAG
+          if ($env:RELEASE_EVENT -eq 'workflow_dispatch') {
+            $tag = $env:RELEASE_INPUT_TAG
           } elseif ($env:RELEASE_REF_TYPE -eq 'tag') {
-            $env:RELEASE_REF_NAME
+            $tag = $env:RELEASE_REF_NAME
           } else {
-            ''
+            $best = $null
+            foreach ($name in (git tag -l "v*")) {
+              if ($name -match '^v(\d+)\.(\d+)\.(\d+)$') {
+                $version = [version]"$($Matches[1]).$($Matches[2]).$($Matches[3])"
+                if ($null -eq $best -or $version -gt $best) { $best = $version }
+              }
+            }
+            if ($null -eq $best) {
+              $tag = "v0.1.0"
+            } else {
+              $tag = "v$($best.Major).$($best.Minor).$($best.Build + 1)"
+            }
           }
-          if ($tag -notmatch '^v\d+\.\d+\.\d+') {
-            throw 'An explicit version tag (vX.Y.Z) is required to publish a release'
+          if ($tag -notmatch '^v\d+\.\d+\.\d+$') {
+            throw "An explicit version tag (vX.Y.Z) is required to publish a release. Got '$tag'."
           }
           "tag=$tag" >> $env:GITHUB_OUTPUT
-
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || format('refs/tags/{0}', steps.release.outputs.tag) }}
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4

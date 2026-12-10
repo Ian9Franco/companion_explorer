@@ -24,6 +24,10 @@ export type Brand = {
   logoUrl: string;
   logoManualUrl: string;
   logoBrainUrl: string;
+  logoManualAnimatedUrl?: string | null;
+  logoManualAnimatedMs?: number | null;
+  logoBrainAnimatedUrl?: string | null;
+  logoBrainAnimatedMs?: number | null;
 };
 
 export type BrainStatus = {
@@ -390,4 +394,13 @@ export function brandLogoUrl(brand: Brand | null, brainMode = false): string | n
     ? (brand.logoBrainUrl ?? brand.logoUrl)
     : (brand.logoManualUrl ?? brand.logoUrl);
   return `${API_URL}${path}`;
+}
+
+/** GIF de una sola pasada. Null si esta marca no lo trae. */
+export function brandAnimatedLogo(brand: Brand | null, brainMode = false): { url: string; ms: number } | null {
+  if (!brand) return null;
+  const path = brainMode ? brand.logoBrainAnimatedUrl : brand.logoManualAnimatedUrl;
+  const ms = brainMode ? brand.logoBrainAnimatedMs : brand.logoManualAnimatedMs;
+  if (!path || !ms || ms <= 0) return null;
+  return { url: `${API_URL}${path}`, ms };
 }

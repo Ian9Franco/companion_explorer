@@ -32,6 +32,8 @@ public sealed class BrandStore
         LogoBrainPath = ResolveAsset(dir, "logo-brain.png", LogoPath);
         IconManualPath = ResolveAsset(dir, "app-icon-manual.ico", LogoManualPath);
         IconBrainPath = ResolveAsset(dir, "app-icon-brain.ico", LogoBrainPath);
+        (LogoManualAnimatedPath, LogoManualAnimatedMs) = TryAnimated(dir, "logo-manual-v2.gif");
+        (LogoBrainAnimatedPath, LogoBrainAnimatedMs) = TryAnimated(dir, "logo-brain-animado-v2.gif");
     }
 
     public Brand Current { get; }
@@ -49,10 +51,29 @@ public sealed class BrandStore
 
     public string IconBrainPath { get; }
 
+    /// <summary>GIF de una sola pasada del modo manual, si la marca lo trae.</summary>
+    public string? LogoManualAnimatedPath { get; }
+
+    public int? LogoManualAnimatedMs { get; }
+
+    /// <summary>GIF de una sola pasada del modo cerebro, si la marca lo trae.</summary>
+    public string? LogoBrainAnimatedPath { get; }
+
+    public int? LogoBrainAnimatedMs { get; }
+
     private static string ResolveAsset(string brandDir, string fileName, string fallback)
     {
         var candidate = Path.Combine(brandDir, fileName);
         return File.Exists(candidate) ? candidate : fallback;
+    }
+
+    private static (string? Path, int? Milliseconds) TryAnimated(string brandDir, string fileName)
+    {
+        var candidate = Path.Combine(brandDir, fileName);
+        if (!File.Exists(candidate))
+            return (null, null);
+
+        return (candidate, GifPlayDuration.ReadMilliseconds(candidate));
     }
 
     public static BrandStore Load(string startDirectory, string? brandId = null)

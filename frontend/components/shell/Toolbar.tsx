@@ -18,7 +18,8 @@ import {
   Settings2,
   X
 } from "lucide-react";
-import { Brand, BrainSettingsPatch, BrainSettingsView, BrainStatus, CatalogSummary, Filters, FolderListing, MediaKind, SortKey, brandLogoUrl } from "../../lib/api";
+import { Brand, BrainSettingsPatch, BrainSettingsView, BrainStatus, CatalogSummary, Filters, FolderListing, MediaKind, SortKey } from "../../lib/api";
+import { BrandLogo } from "./BrandLogo";
 import { BrainSettingsMenu } from "./BrainSettingsMenu";
 import { breadcrumbLabel, formatBytes, formatCount } from "../../lib/format";
 import { ease, panelSpring, spring, unfold } from "../../lib/motion";
@@ -80,15 +81,12 @@ type ToolbarProps = {
   onAddFolderAsLibrary: () => void;
 };
 
-function ModeLogo({ src, label }: { src: string | null; label: string }) {
-  if (!src) return null;
-  return <img src={src} alt="" className="mode-switch-logo" title={label} />;
+function ModeLogo({ brand, brainMode, label }: { brand: Brand | null; brainMode: boolean; label: string }) {
+  return <BrandLogo brand={brand} brainMode={brainMode} className="mode-switch-logo" fallback={false} title={label} />;
 }
 
 export function Toolbar(props: ToolbarProps) {
   const { filters, summary, folder } = props;
-  const logoManual = brandLogoUrl(props.brand, false);
-  const logoBrain = brandLogoUrl(props.brand, true);
   const kinds = summary?.kinds;
   const useTreeKinds = Boolean(folder && !props.recursive && summary?.treeKinds);
   const countSource = useTreeKinds && summary?.treeKinds ? summary.treeKinds : kinds;
@@ -169,7 +167,7 @@ export function Toolbar(props: ToolbarProps) {
             onClick={() => props.onBrainMode(false)}
           >
             {props.brainMode ? null : <motion.span layoutId="mode-pill" className="segmented-pill" transition={spring} />}
-            <ModeLogo src={logoManual} label="Manual" />
+            <ModeLogo brand={props.brand} brainMode={false} label="Manual" />
             <span className="mode-switch-label">Manual</span>
           </button>
           <button
@@ -182,7 +180,7 @@ export function Toolbar(props: ToolbarProps) {
             onClick={() => props.onBrainMode(true)}
           >
             {props.brainMode ? <motion.span layoutId="mode-pill" className="segmented-pill" transition={spring} /> : null}
-            <ModeLogo src={logoBrain} label="Cerebro" />
+            <ModeLogo brand={props.brand} brainMode label="Cerebro" />
             <span className="mode-switch-label">Cerebro</span>
           </button>
           </div>
