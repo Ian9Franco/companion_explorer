@@ -45,7 +45,6 @@ public sealed class BrainConfigurationService
             ProviderKeyConfigured: _credentials.HasApiKey(),
             ProviderKeyStoredOnDisk: _credentials.KeyStoredOnDisk,
             ProviderImplemented: providerOption?.Implemented ?? false,
-            SettingsPath: _store.SettingsPath,
             AvailableBundles: bundles,
             ProviderOptions: BrainProviderCatalog.All);
     }

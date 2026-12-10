@@ -21,6 +21,7 @@ Esta carpeta describe **qué es el producto**, **cómo está armado** y **cómo 
 | [CATALOGO.md](CATALOGO.md) | Bibliotecas, escaneo, SQLite, colecciones, línea de tiempo, reglas de filtrado |
 | [CEREBRO.md](CEREBRO.md) | Búsqueda visual, modelos ONNX, ajustes, estado actual vs roadmap |
 | [DATOS-Y-CONFIGURACION.md](DATOS-Y-CONFIGURACION.md) | Carpetas en disco, `catalog.db`, caché, variables `COMPANION_*` |
+| [ENDURECIMIENTO.md](ENDURECIMIENTO.md) | Qué cerré en el loopback, el actualizador, los medios y las marcas, y cómo se comprueba |
 | [MARCAS.md](MARCAS.md) | Sabores (`companion`, `fanger`), logos, iconos, `COMPANION_BRAND` |
 
 ## Implementación

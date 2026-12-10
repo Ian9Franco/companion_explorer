@@ -24,6 +24,10 @@ public static class BrainEndpoints
             {
                 return Results.BadRequest(new { error = ex.Message });
             }
+            catch (PlatformNotSupportedException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
         });
 
         app.MapGet("/brain/search", async (string? q, int? limit, BrainSearchService brain, CancellationToken cancellationToken) =>

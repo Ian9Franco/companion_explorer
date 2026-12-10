@@ -14,7 +14,6 @@ public sealed record BrainSettingsView(
     bool ProviderKeyConfigured,
     bool ProviderKeyStoredOnDisk,
     bool ProviderImplemented,
-    string SettingsPath,
     IReadOnlyList<BrainBundleOption> AvailableBundles,
     IReadOnlyList<BrainProviderOption> ProviderOptions);
 

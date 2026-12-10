@@ -46,6 +46,25 @@ public class BrandStoreTests
         Assert.Contains("otro", error.Message);
     }
 
+    [Theory]
+    [InlineData("fanger/..")]
+    [InlineData("../companion")]
+    [InlineData("..\\fanger")]
+    [InlineData("otra")]
+    public void Un_id_con_ruta_no_sale_de_brands(string brandId)
+    {
+        using var root = new TempRepo();
+        Assert.Throws<ArgumentException>(() => BrandStore.Load(root.Path, brandId));
+    }
+
+    [Fact]
+    public void Fanger_con_mayusculas_sigue_siendo_fanger()
+    {
+        using var root = new TempRepo();
+        var store = BrandStore.Load(root.Path, "Fanger");
+        Assert.Equal("fanger", store.Current.Id);
+    }
+
     private sealed class TempRepo : IDisposable
     {
         public TempRepo()

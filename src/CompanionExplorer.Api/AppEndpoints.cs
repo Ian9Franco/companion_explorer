@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace CompanionExplorer.Api;
 
 public static class AppEndpoints
@@ -18,14 +16,8 @@ public static class AppEndpoints
         {
             try
             {
-                var path = await updates.DownloadInstallerAsync(cancellationToken);
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = path,
-                    Arguments = "/SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS",
-                    UseShellExecute = true
-                });
-                return Results.Ok(new { started = true, installer = path });
+                await updates.DownloadAndLaunchAsync(cancellationToken);
+                return Results.Ok(new { started = true });
             }
             catch (InvalidOperationException ex)
             {

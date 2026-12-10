@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Threading.Channels;
+using CompanionExplorer.Core;
 using CompanionExplorer.Core.Catalog;
 
 namespace CompanionExplorer.Api;
@@ -67,7 +68,12 @@ public sealed class CatalogScanWorker(
         if (!string.Equals(configuration["COMPANION_SCAN_ON_START"], "false", StringComparison.OrdinalIgnoreCase))
         {
             foreach (var library in store.ListLibraries())
+            {
+                if (UncPaths.IsUnc(library.Path))
+                    continue;
+
                 Enqueue(library.Id);
+            }
         }
 
         await foreach (var libraryId in _queue.Reader.ReadAllAsync(stoppingToken))

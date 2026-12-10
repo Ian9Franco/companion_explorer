@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using CompanionExplorer.Core;
+using CompanionExplorer.Core.Search;
 
 namespace CompanionExplorer.Api;
 
@@ -22,6 +24,13 @@ public sealed class AppUpdateService
         PropertyNameCaseInsensitive = true
     };
 
+    private readonly IInstallerTrust _trust;
+
+    public AppUpdateService(IInstallerTrust trust)
+    {
+        _trust = trust;
+    }
+
     public string CurrentVersion { get; } = AppVersion.Read();
 
     public async Task<AppUpdateInfo> CheckAsync(CancellationToken cancellationToken)
@@ -41,17 +50,16 @@ public sealed class AppUpdateService
 
             var payload = await response.Content.ReadFromJsonAsync<GitHubRelease>(JsonOptions, cancellationToken);
             var latest = payload?.TagName?.Trim().TrimStart('v', 'V');
-            var asset = payload?.Assets?.FirstOrDefault(a =>
-                a.Name.Contains("Setup", StringComparison.OrdinalIgnoreCase) &&
-                a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
-
-            var available = !string.IsNullOrWhiteSpace(latest) && AppVersion.IsNewer(latest, current) && asset?.BrowserDownloadUrl is not null;
+            var asset = SelectInstaller(payload);
+            var available = !string.IsNullOrWhiteSpace(latest)
+                && AppVersion.IsNewer(latest, current)
+                && UpdateAssetRules.IsAllowedHttpsUrl(asset?.BrowserDownloadUrl);
             return new AppUpdateInfo(
                 current,
                 latest,
                 available,
-                asset?.BrowserDownloadUrl,
-                asset?.Name,
+                available ? asset?.BrowserDownloadUrl : null,
+                available ? asset?.Name : null,
                 payload?.HtmlUrl,
                 available
                     ? $"Hay una versión nueva: {latest}."
@@ -63,36 +71,107 @@ public sealed class AppUpdateService
         }
     }
 
-    public async Task<string> DownloadInstallerAsync(CancellationToken cancellationToken)
+    public async Task DownloadAndLaunchAsync(CancellationToken cancellationToken)
     {
         var info = await CheckAsync(cancellationToken);
         if (!info.UpdateAvailable || string.IsNullOrWhiteSpace(info.DownloadUrl))
             throw new InvalidOperationException(info.Message);
 
-        var target = Path.Combine(Path.GetTempPath(), info.AssetName ?? "CompanionExplorer-Setup.exe");
-        using var http = CreateClient();
-        await using var stream = await http.GetStreamAsync(info.DownloadUrl, cancellationToken);
-        await using var file = File.Create(target);
-        await stream.CopyToAsync(file, cancellationToken);
-        return target;
+        if (!UpdateAssetRules.IsInstallerName(info.AssetName) || !UpdateAssetRules.IsAllowedHttpsUrl(info.DownloadUrl))
+            throw new InvalidOperationException("El release no publica CompanionExplorer-Setup.exe en un host permitido.");
+
+        var target = Path.Combine(Path.GetTempPath(), "ce-setup-" + Guid.NewGuid().ToString("N") + ".exe");
+        try
+        {
+            using var http = CreateClient();
+            var source = new Uri(info.DownloadUrl);
+            await GuardedDownload.DownloadAsync(
+                http,
+                source,
+                target,
+                UpdateAssetRules.MaxBytes,
+                UpdateAssetRules.IsAllowed,
+                cancellationToken);
+
+            var checksum = await TryDownloadChecksumAsync(http, cancellationToken);
+            if (checksum is not null &&
+                !string.Equals(Sha256File.Compute(target), checksum, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("El instalador no coincide con el SHA-256 publicado.");
+
+            if (!_trust.TryVerify(target, out var error))
+                throw new InvalidOperationException(error);
+
+            var start = InstallerProcess.Create(target);
+            if (Process.Start(start) is null)
+                throw new InvalidOperationException("No se pudo iniciar el instalador.");
+        }
+        catch
+        {
+            if (File.Exists(target))
+                File.Delete(target);
+            throw;
+        }
+    }
+
+    internal static GitHubAsset? SelectInstaller(GitHubRelease? payload) =>
+        payload?.Assets?.FirstOrDefault(a =>
+            UpdateAssetRules.IsInstallerName(a.Name) &&
+            UpdateAssetRules.IsAllowedHttpsUrl(a.BrowserDownloadUrl));
+
+    private static async Task<string?> TryDownloadChecksumAsync(HttpClient http, CancellationToken cancellationToken)
+    {
+        using var response = await http.GetAsync(
+            $"https://api.github.com/repos/{Repository}/releases/latest",
+            cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            return null;
+
+        var payload = await response.Content.ReadFromJsonAsync<GitHubRelease>(JsonOptions, cancellationToken);
+        var asset = payload?.Assets?.FirstOrDefault(a =>
+            UpdateAssetRules.IsChecksumName(a.Name) &&
+            UpdateAssetRules.IsAllowedHttpsUrl(a.BrowserDownloadUrl));
+        if (asset?.BrowserDownloadUrl is null)
+            return null;
+
+        var temp = Path.Combine(Path.GetTempPath(), "ce-setup-" + Guid.NewGuid().ToString("N") + ".sha256");
+        try
+        {
+            await GuardedDownload.DownloadAsync(
+                http,
+                new Uri(asset.BrowserDownloadUrl),
+                temp,
+                4096,
+                UpdateAssetRules.IsAllowed,
+                cancellationToken);
+            var text = await File.ReadAllTextAsync(temp, cancellationToken);
+            return UpdateAssetRules.TryParseSha256(text, out var hash) ? hash : throw new InvalidOperationException("El SHA-256 publicado no es válido.");
+        }
+        finally
+        {
+            if (File.Exists(temp))
+                File.Delete(temp);
+        }
     }
 
     private static HttpClient CreateClient()
     {
-        var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+        var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+        {
+            Timeout = TimeSpan.FromMinutes(10)
+        };
         http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("CompanionExplorer", AppVersion.Read()));
         http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         return http;
     }
 
-    private sealed class GitHubRelease
+    internal sealed class GitHubRelease
     {
         public string? TagName { get; set; }
         public string? HtmlUrl { get; set; }
         public List<GitHubAsset>? Assets { get; set; }
     }
 
-    private sealed class GitHubAsset
+    internal sealed class GitHubAsset
     {
         public string Name { get; set; } = "";
         public string? BrowserDownloadUrl { get; set; }

@@ -32,9 +32,21 @@ public sealed partial class CatalogStore
         }.ToString();
 
         Migrate();
+        DataDirectoryGuard.Tighten(DatabasePath);
     }
 
     public string DatabasePath { get; }
+
+    public bool ContainsFile(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+
+        using var connection = Open();
+        using var command = Command(connection, "SELECT 1 FROM files WHERE path = $path LIMIT 1;");
+        command.Parameters.AddWithValue("$path", path);
+        return command.ExecuteScalar() is not null;
+    }
 
     internal SqliteConnection Open()
     {

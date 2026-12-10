@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ApiError,
   CatalogSummary,
   Filters,
   FolderListing,
@@ -151,6 +152,7 @@ export type FolderData = {
   source: MediaSource;
   listing: FolderListing | null;
   summary: CatalogSummary | null;
+  errorCode: string | null;
 };
 
 export function useFolderSource(
@@ -163,6 +165,7 @@ export function useFolderSource(
   const [requestKey, setRequestKey] = useState("");
   const [pending, setPending] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
 
   const serverKey = path ? `${path}|${filters.kind}|${filters.search}|${filters.sort}|${filters.desc}|${recursive}` : "";
 
@@ -171,6 +174,7 @@ export function useFolderSource(
     const controller = new AbortController();
     setPending(true);
     setError(null);
+    setErrorCode(null);
 
     api
       .folder(path, filters, recursive, controller.signal)
@@ -182,6 +186,7 @@ export function useFolderSource(
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
         setError(messageOf(err));
+        setErrorCode(err instanceof ApiError ? err.code ?? null : null);
         setPending(false);
       });
 
@@ -269,7 +274,7 @@ export function useFolderSource(
     [requestKey, extensionKey, rangeKey, derived.visible, pending, listing, error, getItem, ensureRange]
   );
 
-  return { source, listing, summary: derived.summary };
+  return { source, listing, summary: derived.summary, errorCode };
 }
 
 export function useCatalogSummary(params: URLSearchParams | null, refreshToken: number): CatalogSummary | null {

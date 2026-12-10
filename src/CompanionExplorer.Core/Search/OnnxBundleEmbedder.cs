@@ -42,7 +42,7 @@ public sealed class OnnxBundleEmbedder : IEmbedder, IDisposable
     public static OnnxBundleEmbedder? TryCreate(ModelBundleSpec bundle)
     {
         ArgumentNullException.ThrowIfNull(bundle);
-        if (!ModelManifestIO.BundleIsComplete(bundle))
+        if (!ModelManifestIO.HashesMatch(bundle))
             return null;
 
         var dir = ModelPaths.BundleDirectory(bundle.Id);

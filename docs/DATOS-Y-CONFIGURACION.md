@@ -15,7 +15,8 @@ Override: variable o configuración `COMPANION_DATA_DIR`.
 | `catalog.db` | SQLite con bibliotecas, archivos, colecciones (modo WAL) |
 | `cache/thumbs/*.jpg` | Miniaturas generadas o cacheadas por `ThumbnailService` |
 | `brain.settings.json` | Preferencias del modo cerebro |
-| `brain.provider.key` | API key de proveedor cifrada (DPAPI, usuario Windows) |
+| `brain.provider.key` | API key de proveedor cifrada (DPAPI del usuario, con entropía de la app). Solo se escribe en Windows |
+| `api.token` | Token interno del loopback. Lo crea el Host. No es una configuración para editar |
 
 **Nunca** se escriben archivos multimedia dentro de las bibliotecas del usuario por acciones normales del catálogo.
 
@@ -75,9 +76,13 @@ Los filtros de tipo, extensión, rango de fechas y búsqueda **no** persisten en
 
 ## Seguridad y alcance de red
 
-- El API escucha solo en **127.0.0.1:5080** — no está pensado para exponerse a la LAN.
-- CORS permite orígenes locales conocidos + `https://companion.local`.
-- `/file` y `/thumb` aceptan paths que el proceso puede leer en Windows; no hay autenticación (app de escritorio de un solo usuario).
+- El API escucha solo en **127.0.0.1:5080**. No está pensado para la LAN.
+- Cada petición necesita el token del Host (`Authorization: Bearer`). Una cookie de loopback alcanza solo para `GET` y `HEAD`. Un `POST` sin el encabezado responde 401.
+- CORS sigue limitado a `localhost:3000`, `localhost:3001`, `127.0.0.1` en esos puertos y `https://companion.local`. No se responde `Access-Control-Allow-Private-Network`.
+- `/file` y `/thumb` solo sirven un medio que está en el catálogo o en una carpeta abierta en esta sesión. Un equipo UNC nuevo exige confirmación antes de que el proceso hable por SMB.
+- `COMPANION_DATA_DIR` no puede ser una ruta de red ni el perfil público.
+
+El detalle de por qué y cómo lo comprobé está en [ENDURECIMIENTO.md](ENDURECIMIENTO.md).
 
 ## Respaldo y migración
 

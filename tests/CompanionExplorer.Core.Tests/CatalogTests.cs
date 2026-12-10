@@ -202,6 +202,43 @@ public class CatalogTests : IDisposable
         Assert.Throws<CatalogConflictException>(() => _store.AddLibrary(Path.Combine(_media, "2026")));
     }
 
+    [Fact]
+    public void La_busqueda_no_trata_porcentaje_ni_guion_bajo_como_comodines()
+    {
+        File("100%_real.jpg", 10, new DateTime(2025, 1, 1));
+        File("plain.jpg", 10, new DateTime(2025, 1, 2));
+        File("o'hara.jpg", 10, new DateTime(2025, 1, 3));
+        var library = _store.AddLibrary(_media).Library;
+        _scanner.Scan(library.Id);
+
+        var percent = _store.QueryFiles(new CatalogFilter(Search: "100%_real"));
+        Assert.Equal("100%_real.jpg", Assert.Single(percent.Items).Name);
+
+        var underscore = _store.QueryFiles(new CatalogFilter(Search: "_"));
+        Assert.Equal("100%_real.jpg", Assert.Single(underscore.Items).Name);
+
+        var quote = _store.QueryFiles(new CatalogFilter(Search: "o'hara"));
+        Assert.Equal("o'hara.jpg", Assert.Single(quote.Items).Name);
+    }
+
+    [Fact]
+    public void El_escaneo_no_sigue_un_enlace_que_sale_de_la_biblioteca()
+    {
+        var outside = Path.Combine(_root, "fuera.jpg");
+        System.IO.File.WriteAllBytes(outside, [1, 2, 3, 4]);
+        var link = Path.Combine(_media, "enlace.jpg");
+        System.IO.File.CreateSymbolicLink(link, outside);
+        File("adentro.jpg", 8, new DateTime(2025, 1, 1));
+
+        var library = _store.AddLibrary(_media).Library;
+        var result = _scanner.Scan(library.Id);
+        var names = _store.QueryFiles(new CatalogFilter(LibraryId: library.Id)).Items.Select(item => item.Name);
+
+        Assert.True(result.Completed);
+        Assert.Contains("adentro.jpg", names);
+        Assert.DoesNotContain("enlace.jpg", names);
+    }
+
     private string File(string relativePath, int size, DateTime modifiedUtc)
     {
         var full = Path.Combine(_media, relativePath.Replace('/', Path.DirectorySeparatorChar));

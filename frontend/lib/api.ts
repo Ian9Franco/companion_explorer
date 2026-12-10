@@ -32,7 +32,6 @@ export type BrainStatus = {
   embedderReady: boolean;
   modelId: string | null;
   indexedVectors: number;
-  modelsDirectory: string;
   modelInstallPhase: string;
   message: string;
 };
@@ -78,7 +77,6 @@ export type BrainSettingsView = {
   providerKeyConfigured: boolean;
   providerKeyStoredOnDisk: boolean;
   providerImplemented: boolean;
-  settingsPath: string;
   availableBundles: BrainBundleOption[];
   providerOptions: BrainProviderOption[];
 };
@@ -221,26 +219,43 @@ export type View =
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:5080";
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly code?: string) {
     super(message);
   }
 }
 
+function companionToken(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  const value = (window as unknown as { __COMPANION_TOKEN?: string }).__COMPANION_TOKEN;
+  return value && value.length > 0 ? value : undefined;
+}
+
+function authHeaders(extra?: HeadersInit): Headers {
+  const headers = new Headers(extra);
+  const token = companionToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  return headers;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers = authHeaders(init?.headers);
+  if (init?.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const response = await fetch(`${API_URL}${path}`, {
     ...init,
-    headers: init?.body ? { "Content-Type": "application/json", ...init.headers } : init?.headers
+    headers
   });
 
   if (!response.ok) {
     let message = `El núcleo respondió ${response.status}.`;
+    let code: string | undefined;
     try {
-      const payload = (await response.json()) as { error?: string };
+      const payload = (await response.json()) as { error?: string; code?: string };
       if (payload?.error) message = payload.error;
+      if (payload?.code) code = payload.code;
     } catch {
       // The body was not JSON; keep the status message.
     }
-    throw new ApiError(message, response.status);
+    throw new ApiError(message, response.status, code);
   }
 
   if (response.status === 204) return undefined as T;
@@ -254,7 +269,10 @@ export const api = {
 
   appUpdate: (signal?: AbortSignal) => request<AppUpdateInfo>("/app/update", { signal }),
 
-  downloadAppUpdate: () => request<{ started: boolean; installer: string }>("/app/update/download", { method: "POST" }),
+  downloadAppUpdate: () => request<{ started: boolean }>("/app/update/download", { method: "POST" }),
+
+  approveNetwork: (host: string) =>
+    request<{ approved: boolean }>("/network/approve", { method: "POST", ...json({ host }) }),
 
   roots: async (signal?: AbortSignal) =>
     (await request<{ roots: RootEntry[] }>("/roots", { signal })).roots ?? [],
@@ -270,8 +288,11 @@ export const api = {
   libraries: (signal?: AbortSignal) =>
     request<{ libraries: LibraryInfo[]; scanning: boolean }>("/libraries", { signal }),
 
-  addLibrary: (path: string) =>
-    request<{ library: LibraryInfo; absorbedLibraryIds: number[] }>("/libraries", { method: "POST", ...json({ path }) }),
+  addLibrary: (path: string, confirm = false) =>
+    request<{ library: LibraryInfo; absorbedLibraryIds: number[] }>("/libraries", {
+      method: "POST",
+      ...json({ path, confirm })
+    }),
 
   rescanLibrary: (id: number) => request<LibraryInfo>(`/libraries/${id}/scan`, { method: "POST" }),
 
@@ -339,6 +360,28 @@ export function thumbUrl(path: string, size = 320): string {
 
 export function fileUrl(path: string): string {
   return `${API_URL}/file?${new URLSearchParams({ path })}`;
+}
+
+export function uncHost(path: string): string | null {
+  const normalized = path.trim().replace(/\//g, "\\");
+  if (!normalized.startsWith("\\\\")) return null;
+  const parts = normalized.split("\\").filter(Boolean);
+  return parts[0] ?? null;
+}
+
+/** Abre el archivo con el programa de Windows, o en el navegador de desarrollo sin navegar al origen del API. */
+export async function openOriginal(path: string): Promise<void> {
+  const bridge = (window as unknown as { chrome?: { webview?: { postMessage?: (message: string) => void } } }).chrome?.webview;
+  if (bridge?.postMessage) {
+    bridge.postMessage(JSON.stringify({ type: "open-file", path }));
+    return;
+  }
+
+  const response = await fetch(fileUrl(path), { headers: authHeaders() });
+  if (!response.ok) throw new ApiError("No se pudo abrir el archivo.", response.status);
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  window.open(url, "_blank", "noopener,noreferrer");
 }
 
 export function brandLogoUrl(brand: Brand | null, brainMode = false): string | null {

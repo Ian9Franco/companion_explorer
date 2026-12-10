@@ -15,13 +15,17 @@ public static class ModelPaths
     {
         var configured = Environment.GetEnvironmentVariable("COMPANION_INSTALL_DIR");
         if (!string.IsNullOrWhiteSpace(configured))
-            return Path.GetFullPath(configured.Trim());
+        {
+            var full = Path.GetFullPath(configured.Trim());
+            if (!Directory.Exists(full))
+                throw new DirectoryNotFoundException("COMPANION_INSTALL_DIR no existe.");
+
+            return full;
+        }
 
         var current = new DirectoryInfo(AppContext.BaseDirectory);
         for (var depth = 0; current is not null && depth < 8; depth++, current = current.Parent)
         {
-            if (File.Exists(Path.Combine(current.FullName, ModelsFolderName, "manifest.json")))
-                return current.FullName;
             if (LooksLikeInstallRoot(current.FullName))
                 return current.FullName;
         }
@@ -33,8 +37,19 @@ public static class ModelPaths
 
     public static string ManifestPath => Path.Combine(ModelsDirectory, "manifest.json");
 
-    public static string BundleDirectory(string bundleId) =>
-        Path.Combine(ModelsDirectory, bundleId.Trim());
+    public static string BundleDirectory(string bundleId)
+    {
+        if (!ModelDownloadRules.IsSafeSegment(bundleId))
+            throw new ArgumentException("Id de bundle inválido.", nameof(bundleId));
+
+        var root = Path.GetFullPath(ModelsDirectory);
+        var dir = Path.GetFullPath(Path.Combine(root, bundleId.Trim()));
+        var prefix = root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        if (!dir.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("El bundle se sale de models/.", nameof(bundleId));
+
+        return dir;
+    }
 
     private static bool LooksLikeInstallRoot(string directory)
     {
@@ -42,8 +57,7 @@ public static class ModelPaths
             return true;
         if (File.Exists(Path.Combine(directory, "CompanionExplorer.Host.exe")))
             return true;
-        if (Directory.Exists(Path.Combine(directory, ModelsFolderName)))
-            return true;
-        return false;
+        return File.Exists(Path.Combine(directory, "CompanionExplorer.sln")) &&
+            File.Exists(Path.Combine(directory, ModelsFolderName, "manifest.json"));
     }
 }
