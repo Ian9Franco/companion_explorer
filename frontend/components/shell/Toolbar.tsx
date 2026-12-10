@@ -81,8 +81,32 @@ type ToolbarProps = {
   onAddFolderAsLibrary: () => void;
 };
 
-function ModeLogo({ brand, brainMode, label }: { brand: Brand | null; brainMode: boolean; label: string }) {
-  return <BrandLogo brand={brand} brainMode={brainMode} className="mode-switch-logo" fallback={false} title={label} />;
+function brainStatusLabel(status: BrainStatus): string {
+  if (status.modelInstallPhase === "ready") return "Búsqueda visual · modelo listo";
+  if (status.modelInstallPhase === "downloading") return "Búsqueda visual · descargando…";
+  return "Búsqueda visual · preparación";
+}
+
+function ModeLogo({
+  brand,
+  brainMode,
+  label,
+  active
+}: {
+  brand: Brand | null;
+  brainMode: boolean;
+  label: string;
+  active: boolean;
+}) {
+  return (
+    <BrandLogo
+      brand={brand}
+      brainMode={brainMode}
+      className={`mode-switch-logo${active ? "" : " is-dimmed"}`}
+      fallback={false}
+      title={label}
+    />
+  );
 }
 
 export function Toolbar(props: ToolbarProps) {
@@ -167,7 +191,7 @@ export function Toolbar(props: ToolbarProps) {
             onClick={() => props.onBrainMode(false)}
           >
             {props.brainMode ? null : <motion.span layoutId="mode-pill" className="segmented-pill" transition={spring} />}
-            <ModeLogo brand={props.brand} brainMode={false} label="Manual" />
+            <ModeLogo brand={props.brand} brainMode={false} label="Manual" active={!props.brainMode} />
             <span className="mode-switch-label">Manual</span>
           </button>
           <button
@@ -180,43 +204,52 @@ export function Toolbar(props: ToolbarProps) {
             onClick={() => props.onBrainMode(true)}
           >
             {props.brainMode ? <motion.span layoutId="mode-pill" className="segmented-pill" transition={spring} /> : null}
-            <ModeLogo brand={props.brand} brainMode label="Cerebro" />
+            <ModeLogo brand={props.brand} brainMode label="Cerebro" active={props.brainMode} />
             <span className="mode-switch-label">Cerebro</span>
           </button>
           </div>
-          {props.brainMode && props.brainStatus ? (
+          <div className="mode-cluster-tail">
             <span
-              className="brain-status-pill"
-              title={props.brainStatus.message}
+              className={`brain-status-pill ${props.brainMode && props.brainStatus ? "is-visible" : ""}`}
+              title={props.brainStatus?.message}
+              aria-hidden={!props.brainMode || !props.brainStatus}
             >
-              {props.brainStatus.modelInstallPhase === "ready"
-                ? "Búsqueda visual · modelo listo"
-                : props.brainStatus.modelInstallPhase === "downloading"
-                  ? "Búsqueda visual · descargando…"
-                  : "Búsqueda visual · preparación"}
+              {props.brainStatus ? brainStatusLabel(props.brainStatus) : "Búsqueda visual · preparación"}
             </span>
-          ) : null}
-          {props.brainMode && props.brainConfig ? (
-            <Popover
-              className="brain-settings-popover"
-              align="end"
-              trigger={({ open, toggle }) => (
-                <button
-                  type="button"
-                  className={`icon-button ${open ? "is-active" : ""}`}
-                  onClick={toggle}
-                  aria-label="Ajustes de búsqueda visual"
-                  title="Motor y proveedor"
-                >
-                  <Settings2 size={16} />
-                </button>
-              )}
-            >
-              {(close) => (
-                <BrainSettingsMenu config={props.brainConfig!} onSave={props.onBrainSettingsPatch} onClose={close} />
-              )}
-            </Popover>
-          ) : null}
+            {props.brainConfig ? (
+              <Popover
+                className="brain-settings-popover"
+                align="end"
+                trigger={({ open, toggle }) => (
+                  <button
+                    type="button"
+                    className={`icon-button brain-settings-trigger ${open ? "is-active" : ""} ${props.brainMode ? "is-visible" : ""}`}
+                    onClick={(e) => {
+                      if (!props.brainMode) {
+                        e.preventDefault();
+                        return;
+                      }
+                      toggle();
+                    }}
+                    tabIndex={props.brainMode ? 0 : -1}
+                    aria-hidden={!props.brainMode}
+                    aria-label="Ajustes de búsqueda visual"
+                    title="Motor y proveedor"
+                  >
+                    <Settings2 size={16} />
+                  </button>
+                )}
+              >
+                {(close) =>
+                  props.brainMode ? (
+                    <BrainSettingsMenu config={props.brainConfig!} onSave={props.onBrainSettingsPatch} onClose={close} />
+                  ) : null
+                }
+              </Popover>
+            ) : (
+              <button type="button" className="icon-button brain-settings-trigger" tabIndex={-1} aria-hidden disabled />
+            )}
+          </div>
         </div>
 
         <div className="toolbar-actions">

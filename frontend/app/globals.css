@@ -362,11 +362,16 @@ code,
   height: 28px;
 }
 
+.segmented.mode-switch {
+  padding: 4px;
+}
+
 .mode-switch .segmented-item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 10px;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
 }
 
 .mode-switch .segmented-item svg,
@@ -390,8 +395,18 @@ code,
 }
 
 .mode-switch-label {
-  font-size: 12px;
+  font-size: 12.5px;
   letter-spacing: 0.04em;
+}
+
+.mode-switch .segmented-item:not(.is-active) .mode-switch-label {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.mode-switch-logo.is-dimmed {
+  filter: grayscale(1) brightness(1.1);
+  opacity: 0.38;
 }
 
 .zoom-readout {
@@ -755,8 +770,8 @@ code,
 .sidebar-brand img,
 .sidebar-logo-fallback {
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
 }
 
 .brand-logo,
@@ -765,12 +780,18 @@ code,
   border-radius: 22%;
   object-fit: cover;
   object-position: center;
-  transition: none;
+  transition: filter 160ms var(--ease), opacity 160ms var(--ease);
+}
+
+.brand-logo {
+  width: 32px;
+  height: 32px;
+  flex: none;
 }
 
 .mode-switch-logo {
-  width: 16px;
-  height: 16px;
+  width: 24px;
+  height: 24px;
   flex: none;
 }
 
@@ -3273,6 +3294,13 @@ html.is-brain .shell {
   z-index: 2;
 }
 
+.mode-cluster-tail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
 @container (max-width: 860px) {
   .toolbar {
     padding-inline: 14px;
@@ -3311,6 +3339,7 @@ html.is-brain .shell {
 
 .brain-status-pill {
   flex: none;
+  width: 220px;
   max-width: 220px;
   padding: 6px 10px;
   border-radius: 999px;
@@ -3322,6 +3351,18 @@ html.is-brain .shell {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.brain-status-pill.is-visible {
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.brain-settings-trigger:not(.is-visible) {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .brain-settings-popover .popover-panel {

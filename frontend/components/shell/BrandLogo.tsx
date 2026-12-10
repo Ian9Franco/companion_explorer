@@ -59,17 +59,21 @@ export function BrandLogo({
   brainMode = false,
   className,
   fallback = true,
-  title
+  title,
+  pulse = false
 }: {
   brand: Brand | null;
   brainMode?: boolean;
   className: string;
   fallback?: boolean;
   title?: string;
+  /** Play the animated logo once every ~7s; off for toolbar toggle (static PNG). */
+  pulse?: boolean;
 }) {
   const still = brandLogoUrl(brand, brainMode);
   const motionLogo = brandAnimatedLogo(brand, brainMode);
-  const src = usePulsingLogo(still, motionLogo?.url ?? null, motionLogo?.ms ?? null);
+  const pulsingSrc = usePulsingLogo(still, motionLogo?.url ?? null, motionLogo?.ms ?? null);
+  const src = pulse ? pulsingSrc : still;
   if (!src) return fallback ? <span className="sidebar-logo-fallback" /> : null;
   return <img src={src} alt="" className={className} title={title} draggable={false} />;
 }
