@@ -569,9 +569,12 @@ code,
 }
 
 .welcome-logo img,
-.welcome-logo .sidebar-logo-fallback {
-  width: 64px;
-  height: 64px;
+.welcome-logo .sidebar-logo-fallback,
+.welcome-logo .brand-logo {
+  width: 80px;
+  height: 80px;
+  min-width: 80px;
+  min-height: 80px;
 }
 
 .welcome h1 {
@@ -761,7 +764,8 @@ code,
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 40px;
+  min-height: 44px;
+  height: auto;
   padding: 0 4px;
   border-radius: 10px;
   overflow: hidden;
@@ -770,8 +774,8 @@ code,
 .sidebar-brand img,
 .sidebar-logo-fallback {
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
 }
 
 .brand-logo,
@@ -780,12 +784,13 @@ code,
   border-radius: 22%;
   object-fit: cover;
   object-position: center;
-  transition: filter 160ms var(--ease), opacity 160ms var(--ease);
 }
 
 .brand-logo {
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
   flex: none;
 }
 
@@ -793,6 +798,7 @@ code,
   width: 24px;
   height: 24px;
   flex: none;
+  transition: filter 160ms var(--ease), opacity 160ms var(--ease);
 }
 
 .sidebar-logo-fallback {
