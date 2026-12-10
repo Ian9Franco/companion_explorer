@@ -17,6 +17,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\dist
 OutputBaseFilename=CompanionExplorer-Setup
+SetupIconFile=..\brands\companion\app-icon-manual.ico
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
