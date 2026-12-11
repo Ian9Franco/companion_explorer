@@ -18,10 +18,12 @@ import { MediaContextMenu } from "../ui/MediaContextMenu";
 export type Density = "compact" | "medium" | "large";
 export type FolderLayout = "grid" | "list";
 
+const GRID_THUMB = 320;
+
 const DENSITY: Record<Density, { minWidth: number; gap: number; thumb: number }> = {
-  compact: { minWidth: 150, gap: 10, thumb: 240 },
-  medium: { minWidth: 210, gap: 14, thumb: 320 },
-  large: { minWidth: 290, gap: 16, thumb: 480 }
+  compact: { minWidth: 150, gap: 10, thumb: GRID_THUMB },
+  medium: { minWidth: 210, gap: 14, thumb: GRID_THUMB },
+  large: { minWidth: 290, gap: 16, thumb: GRID_THUMB }
 };
 
 const PADDING_X = 22;
@@ -313,7 +315,7 @@ export function MediaGrid({
                         key={`${source.key}:${item.path}`}
                         item={item}
                         index={index}
-                        thumbSize={LIST_THUMB * 3}
+                        thumbSize={GRID_THUMB}
                         selected={selected.has(item.path)}
                         selecting={selecting}
                         focused={index === focusIndex}

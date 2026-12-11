@@ -6,9 +6,8 @@ namespace CompanionExplorer.Core;
 
 /// <summary>
 /// Miniatura achicada, cacheada por ruta, fecha y tamaño.
-/// En Windows la saca del shell (<see cref="WindowsShellThumbnailExtractor"/>).
-/// En el resto, SkiaSharp alcanza para fotos; un video sin extractor devuelve null
-/// y el API responde 204. El visor no usa esto: pide el archivo original.
+/// En Windows, un archivo local sale del shell. En una ruta de red el shell
+/// se queda esperando al servidor y tapa el audio, así que la foto se achica con Skia.
 /// </summary>
 public sealed class ThumbnailService : IThumbnailSource
 {
@@ -80,7 +79,9 @@ public sealed class ThumbnailService : IThumbnailSource
 
             byte[]? generated = null;
 
-            if (OperatingSystem.IsWindows() &&
+            var remote = UncPaths.IsUnc(fullPath);
+            if (!remote &&
+                OperatingSystem.IsWindows() &&
                 WindowsShellThumbnailExtractor.TryExtractJpeg(fullPath, clampedSize, out var shellBytes))
             {
                 generated = shellBytes;
@@ -110,7 +111,9 @@ public sealed class ThumbnailService : IThumbnailSource
                 fullPath,
                 FileMode.Open,
                 FileAccess.Read,
-                FileShare.ReadWrite | FileShare.Delete);
+                FileShare.ReadWrite | FileShare.Delete,
+                64 * 1024,
+                FileOptions.SequentialScan);
 
             using var codec = SKCodec.Create(stream);
             if (codec is null)
@@ -124,44 +127,20 @@ public sealed class ThumbnailService : IThumbnailSource
             if ((long)srcWidth * srcHeight > 40_000_000)
                 return null;
 
-            using var original = SKBitmap.Decode(codec);
-            if (original is null)
-                return null;
-
             var scale = Math.Min(1.0, (double)maxSize / Math.Max(srcWidth, srcHeight));
             var targetWidth = Math.Max(1, (int)Math.Round(srcWidth * scale));
             var targetHeight = Math.Max(1, (int)Math.Round(srcHeight * scale));
 
-            SKBitmap bitmapToEncode = original;
-            SKBitmap? resized = null;
-            try
-            {
-                if (targetWidth != srcWidth || targetHeight != srcHeight)
-                {
-                    var targetInfo = new SKImageInfo(targetWidth, targetHeight, SKColorType.Bgra8888, SKAlphaType.Premul);
-                    resized = original.Resize(targetInfo, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
-                    if (resized is not null)
-                        bitmapToEncode = resized;
-                }
+            using var full = SKBitmap.Decode(codec);
+            if (full is null)
+                return null;
 
-                using var srcImage = SKImage.FromBitmap(bitmapToEncode);
-                using var surface = SKSurface.Create(new SKImageInfo(bitmapToEncode.Width, bitmapToEncode.Height, SKColorType.Bgra8888, SKAlphaType.Opaque));
-                if (surface is not null)
-                {
-                    surface.Canvas.Clear(new SKColor(17, 17, 17));
-                    surface.Canvas.DrawImage(srcImage, 0, 0, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None));
-                    using var flattened = surface.Snapshot();
-                    using var encodedFlat = flattened.Encode(SKEncodedImageFormat.Jpeg, 82);
-                    return encodedFlat?.ToArray();
-                }
-
-                using var encoded = srcImage.Encode(SKEncodedImageFormat.Jpeg, 82);
-                return encoded?.ToArray();
-            }
-            finally
-            {
-                resized?.Dispose();
-            }
+            using var resized = targetWidth == full.Width && targetHeight == full.Height
+                ? null
+                : full.Resize(new SKImageInfo(targetWidth, targetHeight, SKColorType.Bgra8888, SKAlphaType.Opaque), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None));
+            using var srcImage = SKImage.FromBitmap(resized ?? full);
+            using var encoded = srcImage.Encode(SKEncodedImageFormat.Jpeg, 80);
+            return encoded?.ToArray();
         }
         catch
         {

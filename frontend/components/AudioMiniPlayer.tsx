@@ -49,6 +49,7 @@ export function AudioMiniPlayer({ track, hasPrev, hasNext, onPrev, onNext, onRev
         key={track.path}
         ref={audioRef}
         src={fileUrl(track.path)}
+        preload="metadata"
         autoPlay
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
