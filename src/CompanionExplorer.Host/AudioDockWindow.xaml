@@ -9,6 +9,17 @@
         ShowInTaskbar="False"
         Background="Transparent"
         AllowsTransparency="True">
+    <Window.Resources>
+        <Style x:Key="PlayButton" TargetType="Button">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Foreground" Value="#1B160C" />
+            <Setter Property="Background" Value="#E0C389" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+    </Window.Resources>
     <Border x:Name="Card" CornerRadius="18" Background="#1E1D1A" BorderBrush="#3B3933" BorderThickness="1" Padding="12,8">
         <Grid>
             <Grid.ColumnDefinitions>
@@ -30,15 +41,4 @@
             <Button Grid.Column="3" Content="×" Style="{StaticResource PlayButton}" Click="OnCloseDock" Margin="6,0,0,0" />
         </Grid>
     </Border>
-    <Window.Resources>
-        <Style x:Key="PlayButton" TargetType="Button">
-            <Setter Property="Width" Value="32" />
-            <Setter Property="Height" Value="32" />
-            <Setter Property="Foreground" Value="#1B160C" />
-            <Setter Property="Background" Value="#E0C389" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="Cursor" Value="Hand" />
-        </Style>
-    </Window.Resources>
 </Window>

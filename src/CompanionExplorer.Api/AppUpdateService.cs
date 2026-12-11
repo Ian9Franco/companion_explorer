@@ -82,6 +82,7 @@ public sealed class AppUpdateService
             throw new InvalidOperationException("El release no publica CompanionExplorer-Setup.exe en un host permitido.");
 
         var target = Path.Combine(Path.GetTempPath(), "ce-setup-" + Guid.NewGuid().ToString("N") + ".exe");
+        var launched = false;
         try
         {
             using var http = CreateClient();
@@ -104,12 +105,16 @@ public sealed class AppUpdateService
                 throw new InvalidOperationException(launchError);
 
             var start = InstallerProcess.Create(target);
-            if (Process.Start(start) is null)
-                throw new InvalidOperationException("No se pudo iniciar el instalador.");
+            using var launcher = Process.Start(start) ?? throw new InvalidOperationException("No se pudo iniciar el instalador.");
+            // Esperar a que `start` suelte el .cmd. Si volvemos antes, el cierre
+            // de la app alcanza a matar el lanzador y el setup nunca corre.
+            if (!launcher.WaitForExit(20_000) || launcher.ExitCode != 0)
+                throw new InvalidOperationException("No se pudo programar el instalador.");
+            launched = true;
         }
         catch
         {
-            if (File.Exists(target))
+            if (!launched && File.Exists(target))
                 File.Delete(target);
             throw;
         }

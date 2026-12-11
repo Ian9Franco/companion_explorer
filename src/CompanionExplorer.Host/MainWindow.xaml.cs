@@ -24,6 +24,18 @@ public partial class MainWindow : Window
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        try
+        {
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Companion Explorer", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async Task LoadAsync()
+    {
         var brandId = Environment.GetEnvironmentVariable("COMPANION_BRAND");
         try
         {
@@ -98,7 +110,6 @@ public partial class MainWindow : Window
                 OpenInBrowser(external);
         };
         core.WebMessageReceived += OnWebMessageReceived;
-        EnsureDocks();
         Vista.Source = new Uri(startUrl!);
     }
 
@@ -166,16 +177,32 @@ public partial class MainWindow : Window
     {
         if (_notes is null)
         {
-            _notes = new NotesWindow();
-            _notes.Attach(this, OpenNotePath);
-            _notes.ApplyTheme(_brainMode);
+            try
+            {
+                var notes = new NotesWindow();
+                notes.Attach(this, OpenNotePath);
+                notes.ApplyTheme(_brainMode);
+                _notes = notes;
+            }
+            catch
+            {
+                _notes = null;
+            }
         }
 
         if (_audioDock is null)
         {
-            _audioDock = new AudioDockWindow();
-            _audioDock.Attach(this, SendPlayerCommand);
-            _audioDock.ApplyTheme(_brainMode);
+            try
+            {
+                var audio = new AudioDockWindow();
+                audio.Attach(this, SendPlayerCommand);
+                audio.ApplyTheme(_brainMode);
+                _audioDock = audio;
+            }
+            catch
+            {
+                _audioDock = null;
+            }
         }
     }
 
