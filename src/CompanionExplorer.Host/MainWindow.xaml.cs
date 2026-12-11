@@ -12,6 +12,9 @@ public partial class MainWindow : Window
 {
     private BrandStore? _brandStore;
     private bool _allowDevLocal;
+    private bool _brainMode;
+    private NotesWindow? _notes;
+    private AudioDockWindow? _audioDock;
 
     public MainWindow()
     {
@@ -95,6 +98,7 @@ public partial class MainWindow : Window
                 OpenInBrowser(external);
         };
         core.WebMessageReceived += OnWebMessageReceived;
+        EnsureDocks();
         Vista.Source = new Uri(startUrl!);
     }
 
@@ -117,16 +121,30 @@ public partial class MainWindow : Window
         {
             if (string.Equals(message, "brain-mode:on", StringComparison.Ordinal))
             {
+                _brainMode = true;
                 BrandIcons.Apply(this, _brandStore, brainMode: true);
+                ApplyDockTheme();
                 return;
             }
 
             if (string.Equals(message, "brain-mode:off", StringComparison.Ordinal))
             {
+                _brainMode = false;
                 BrandIcons.Apply(this, _brandStore, brainMode: false);
+                ApplyDockTheme();
                 return;
             }
         }
+
+        if (string.Equals(message, "notes:toggle", StringComparison.Ordinal))
+        {
+            EnsureDocks();
+            _notes?.Toggle();
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(message) && message.TrimStart().StartsWith('{') && TryHandleDockJson(message))
+            return;
 
         if (string.Equals(message, "pick-folder", StringComparison.Ordinal))
         {
@@ -142,6 +160,70 @@ public partial class MainWindow : Window
 
         if (TryReadTypedPath(message, "open-file", out var path))
             OpenMediaFile(path);
+    }
+
+    private void EnsureDocks()
+    {
+        if (_notes is null)
+        {
+            _notes = new NotesWindow();
+            _notes.Attach(this, OpenNotePath);
+            _notes.ApplyTheme(_brainMode);
+        }
+
+        if (_audioDock is null)
+        {
+            _audioDock = new AudioDockWindow();
+            _audioDock.Attach(this, SendPlayerCommand);
+            _audioDock.ApplyTheme(_brainMode);
+        }
+    }
+
+    private void ApplyDockTheme()
+    {
+        _notes?.ApplyTheme(_brainMode);
+        _audioDock?.ApplyTheme(_brainMode);
+    }
+
+    private void OpenNotePath(string path)
+    {
+        if (Vista.CoreWebView2 is null)
+            return;
+        var folder = File.Exists(path) ? Path.GetDirectoryName(path) ?? path : path;
+        Vista.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "open-folder", path = folder }));
+    }
+
+    private void SendPlayerCommand(string command)
+    {
+        if (Vista.CoreWebView2 is null)
+            return;
+        Vista.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "player-command", command }));
+    }
+
+    private bool TryHandleDockJson(string message)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(message);
+            if (!doc.RootElement.TryGetProperty("type", out var type))
+                return false;
+            if (!string.Equals(type.GetString(), "player", StringComparison.Ordinal))
+                return false;
+            EnsureDocks();
+            var open = !doc.RootElement.TryGetProperty("open", out var flag) || flag.GetBoolean();
+            if (!open)
+            {
+                _audioDock?.Hide();
+                return true;
+            }
+
+            _audioDock?.ApplyState(doc.RootElement);
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private void PickFolder()
