@@ -64,6 +64,8 @@ public class HardeningRulesTests
         {
             var start = InstallerProcess.Create(Path.Combine(Path.GetTempPath(), UpdateAssetRules.InstallerName));
             Assert.False(start.UseShellExecute);
+            Assert.Equal("cmd.exe", start.FileName);
+            Assert.Contains("start \"\"", start.Arguments);
             Assert.Contains("/SILENT", start.Arguments);
             Assert.False(start.Environment.ContainsKey(ApiAccessToken.EnvironmentVariable));
             Assert.False(start.Environment.ContainsKey("COMPANION_BRAIN_PROVIDER_API_KEY"));
