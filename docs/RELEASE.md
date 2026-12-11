@@ -64,7 +64,7 @@ Parámetros útiles:
 
 ## Release automático en GitHub
 
-Un merge a `main` publica el release. El workflow [`.github/workflows/release.yml`](../.github/workflows/release.yml) corre en `windows-latest`, toma el último tag `vX.Y.Z`, sube el parche, ejecuta `build-release.ps1` y publica **CompanionExplorer-Setup.exe**.
+Un merge a `main` publica el release. El workflow [`.github/workflows/release.yml`](../.github/workflows/release.yml) corre en `windows-latest`, toma el último tag `vX.Y.Z`, sube el parche, ejecuta `build-release.ps1` y publica **CompanionExplorer-Setup.exe** junto con **CompanionExplorer-Setup.exe.sha256** para el actualizador in-app.
 
 Un tag `vX.Y.Z` empujado a mano, o `workflow_dispatch` con ese tag, sigue publicando esa versión exacta.
 
