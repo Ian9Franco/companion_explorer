@@ -265,11 +265,6 @@ export function Sidebar(props: SidebarProps) {
           </AnimatePresence>
         </Section>
       </motion.nav>
-      {props.update?.updateAvailable && !collapsed ? (
-        <button type="button" className="sidebar-update" onClick={props.onUpdate} disabled={props.updating}>
-          {props.updating ? "Descargando…" : `Actualizar a ${props.update.latest}`}
-        </button>
-      ) : null}
     </motion.aside>
   );
 }

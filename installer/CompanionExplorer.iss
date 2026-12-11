@@ -22,7 +22,7 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
-RestartApplications=no
+RestartApplications=yes
 UninstallDisplayIcon={app}\CompanionExplorer.Host.exe
 
 [Files]

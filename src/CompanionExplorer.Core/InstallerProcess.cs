@@ -20,12 +20,16 @@ public static class InstallerProcess
 
     public static ProcessStartInfo Create(string installerPath)
     {
+        // `start` suelta el instalador del árbol del núcleo. Si no, al cerrar
+        // Companion el host mata ese árbol y el setup muere antes de copiar archivos.
+        var directory = Path.GetDirectoryName(installerPath) ?? Path.GetTempPath();
         var start = new ProcessStartInfo
         {
-            FileName = installerPath,
-            Arguments = "/SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS",
+            FileName = "cmd.exe",
+            Arguments = "/c start \"\" /D \"" + directory + "\" \"" + installerPath + "\" /SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS",
             UseShellExecute = false,
-            WorkingDirectory = Path.GetTempPath()
+            CreateNoWindow = true,
+            WorkingDirectory = directory
         };
 
         foreach (var name in SecretNames)
