@@ -90,7 +90,7 @@ Detalle de campos: tipos en `frontend/lib/api.ts` (`BrainStatus`, `BrainSettings
 |--------|------|-------------|
 | GET | `/app/version` | Versión embebida |
 | GET | `/app/update` | Compara con GitHub Releases |
-| POST | `/app/update/download` | Descarga `CompanionExplorer-Setup.exe`, verifica firma y SHA-256 si está publicado, y lo lanza. Responde `{ "started": true }` sin la ruta local |
+| POST | `/app/update/download` | Descarga `CompanionExplorer-Setup.exe`, verifica SHA-256 publicado **o** firma Authenticode del publicador esperado, y lo lanza. Responde `{ "started": true }` sin la ruta local |
 
 Usado por el panel “Actualizar” en la sidebar en builds de release.
 
