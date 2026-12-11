@@ -81,12 +81,18 @@ public partial class MainWindow : Window
 
         core.NavigationStarting += (_, args) =>
         {
-            if (!WebViewNavigation.IsAllowed(args.Uri, _allowDevLocal))
-                args.Cancel = true;
+            if (WebViewNavigation.IsAllowed(args.Uri, _allowDevLocal))
+                return;
+
+            args.Cancel = true;
+            if (WebViewNavigation.TryGetExternalBrowserUrl(args.Uri, out var external))
+                OpenInBrowser(external);
         };
         core.NewWindowRequested += (_, args) =>
         {
             args.Handled = true;
+            if (WebViewNavigation.TryGetExternalBrowserUrl(args.Uri, out var external))
+                OpenInBrowser(external);
         };
         core.WebMessageReceived += OnWebMessageReceived;
         Vista.Source = new Uri(startUrl!);
@@ -170,6 +176,22 @@ public partial class MainWindow : Window
         catch (JsonException)
         {
             return false;
+        }
+    }
+
+    private static void OpenInBrowser(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = url,
+                UseShellExecute = true
+            });
+        }
+        catch
+        {
+            // Si Windows no tiene navegador asociado, el pie sigue en su lugar.
         }
     }
 
