@@ -373,9 +373,39 @@ export function uncHost(path: string): string | null {
   return parts[0] ?? null;
 }
 
+function webviewBridge(): { postMessage?: (message: string) => void } | undefined {
+  return (window as unknown as { chrome?: { webview?: { postMessage?: (message: string) => void } } }).chrome?.webview;
+}
+
+/** Muestra el archivo en el Explorador de Windows. */
+export function revealInFolder(path: string): boolean {
+  const bridge = webviewBridge();
+  if (!bridge?.postMessage) return false;
+  bridge.postMessage(JSON.stringify({ type: "reveal-file", path }));
+  return true;
+}
+
+/** Copia la imagen al portapapeles. Si el sistema no acepta el formato, copia la ruta. */
+export async function copyImageOrPath(path: string): Promise<"image" | "path"> {
+  try {
+    const response = await fetch(fileUrl(path), { headers: authHeaders() });
+    if (!response.ok) throw new Error("no");
+    const blob = await response.blob();
+    const type = blob.type.startsWith("image/") ? blob.type : "image/png";
+    if (navigator.clipboard && "ClipboardItem" in window) {
+      await navigator.clipboard.write([new ClipboardItem({ [type]: blob })]);
+      return "image";
+    }
+  } catch {
+    // El portapapeles de imágenes no está en todos los hosts; la ruta sí.
+  }
+  await navigator.clipboard.writeText(path);
+  return "path";
+}
+
 /** Abre el archivo con el programa de Windows, o en el navegador de desarrollo sin navegar al origen del API. */
 export async function openOriginal(path: string): Promise<void> {
-  const bridge = (window as unknown as { chrome?: { webview?: { postMessage?: (message: string) => void } } }).chrome?.webview;
+  const bridge = webviewBridge();
   if (bridge?.postMessage) {
     bridge.postMessage(JSON.stringify({ type: "open-file", path }));
     return;

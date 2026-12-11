@@ -818,13 +818,28 @@ code,
   white-space: nowrap;
 }
 
-.sidebar.is-collapsed .sidebar-head {
+.sidebar.is-collapsed .sidebar-brand {
+  flex: none;
   justify-content: center;
+  width: 44px;
+  min-height: 44px;
   padding: 0;
 }
 
-.sidebar.is-collapsed .sidebar-brand {
-  display: none;
+.sidebar.is-collapsed .sidebar-brand .brand-logo,
+.sidebar.is-collapsed .sidebar-brand img {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+}
+
+.sidebar.is-collapsed .sidebar-head {
+  flex-direction: column;
+  gap: 8px;
+  height: auto;
+  min-height: 92px;
+  padding: 12px 0 8px;
 }
 
 .sidebar-scroll {
@@ -1841,6 +1856,34 @@ html.is-brain .toolbar {
   width: 5px;
 }
 
+.media-context {
+  position: fixed;
+  z-index: 80;
+  min-width: 196px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.media-context button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--fg);
+  font-size: 13px;
+  text-align: left;
+}
+
+.media-context button:hover {
+  background: var(--surface-hover);
+}
+
 .date-bubble {
   position: absolute;
   right: 18px;
@@ -2792,7 +2835,8 @@ html.is-brain .toolbar {
   top: 0;
   left: 0;
   right: 0;
-  z-index: 3;
+  z-index: 5;
+  transition: right 220ms var(--ease);
   display: flex;
   align-items: center;
   justify-content: space-between;

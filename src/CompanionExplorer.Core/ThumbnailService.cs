@@ -15,7 +15,7 @@ public sealed class ThumbnailService : IThumbnailSource
     private readonly string _cacheDirectory;
     private readonly SemaphoreSlim _concurrencyGate;
 
-    public ThumbnailService(string? cacheDirectory = null, int maxConcurrency = 4)
+    public ThumbnailService(string? cacheDirectory = null, int maxConcurrency = 12)
     {
         _cacheDirectory = string.IsNullOrWhiteSpace(cacheDirectory)
             ? GetDefaultCacheDirectory()

@@ -134,7 +134,13 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (TryReadOpenFile(message, out var path))
+        if (TryReadTypedPath(message, "reveal-file", out var revealPath))
+        {
+            RevealInExplorer(revealPath);
+            return;
+        }
+
+        if (TryReadTypedPath(message, "open-file", out var path))
             OpenMediaFile(path);
     }
 
@@ -142,7 +148,7 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFolderDialog
         {
-            Title = "Elegir carpeta para explorar"
+            Title = "Explorador de archivos"
         };
 
         if (dialog.ShowDialog(this) == true && !string.IsNullOrWhiteSpace(dialog.FolderName))
@@ -156,7 +162,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private static bool TryReadOpenFile(string message, out string path)
+    private static bool TryReadTypedPath(string message, string expectedType, out string path)
     {
         path = string.Empty;
         if (string.IsNullOrWhiteSpace(message) || !message.TrimStart().StartsWith('{'))
@@ -166,7 +172,7 @@ public partial class MainWindow : Window
         {
             using var doc = JsonDocument.Parse(message);
             if (!doc.RootElement.TryGetProperty("type", out var type) ||
-                !string.Equals(type.GetString(), "open-file", StringComparison.Ordinal))
+                !string.Equals(type.GetString(), expectedType, StringComparison.Ordinal))
                 return false;
             if (!doc.RootElement.TryGetProperty("path", out var pathElement))
                 return false;
@@ -176,6 +182,39 @@ public partial class MainWindow : Window
         catch (JsonException)
         {
             return false;
+        }
+    }
+
+    private static void RevealInExplorer(string path)
+    {
+        if (MediaAccessGate.IsDevicePath(path))
+            return;
+
+        string full;
+        try
+        {
+            full = FolderExplorer.NormalizePath(path);
+        }
+        catch (ArgumentException)
+        {
+            return;
+        }
+
+        if (!File.Exists(full) && !Directory.Exists(full))
+            return;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = "/select,\"" + full + "\"",
+                UseShellExecute = true
+            });
+        }
+        catch
+        {
+            // Si el Explorador no arranca, el visor sigue abierto.
         }
     }
 

@@ -444,10 +444,14 @@ export function Toolbar(props: ToolbarProps) {
               type="button"
               className={`chip ${props.recursive ? "is-active" : ""}`}
               onClick={() => props.onRecursive(!props.recursive)}
-              title="Incluir los archivos de todas las subcarpetas"
+              title={
+                props.recursive
+                  ? "Mostrar solo los archivos de esta carpeta, sin las subcarpetas"
+                  : "Mostrar también los archivos que están dentro de las subcarpetas"
+              }
             >
               <Layers size={15} />
-              {props.recursive ? "Aplanado" : "Aplanar"}
+              {props.recursive ? "Solo esta carpeta" : "Incluir subcarpetas"}
             </button>
             {props.canAddFolderAsLibrary ? (
               <button type="button" className="chip is-accent" onClick={props.onAddFolderAsLibrary}>
