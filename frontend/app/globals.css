@@ -571,10 +571,10 @@ code,
 .welcome-logo img,
 .welcome-logo .sidebar-logo-fallback,
 .welcome-logo .brand-logo {
-  width: 80px;
-  height: 80px;
-  min-width: 80px;
-  min-height: 80px;
+  width: 160px;
+  height: 160px;
+  min-width: 160px;
+  min-height: 160px;
 }
 
 .welcome h1 {
@@ -754,8 +754,9 @@ code,
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 64px;
-  padding: 0 12px 0 14px;
+  min-height: 92px;
+  height: auto;
+  padding: 12px 12px 12px 14px;
 }
 
 .sidebar-brand {
@@ -774,8 +775,8 @@ code,
 .sidebar-brand img,
 .sidebar-logo-fallback {
   flex: none;
-  width: 40px;
-  height: 40px;
+  width: 80px;
+  height: 80px;
 }
 
 .brand-logo,
@@ -787,10 +788,10 @@ code,
 }
 
 .brand-logo {
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
-  min-height: 40px;
+  width: 80px;
+  height: 80px;
+  min-width: 80px;
+  min-height: 80px;
   flex: none;
 }
 

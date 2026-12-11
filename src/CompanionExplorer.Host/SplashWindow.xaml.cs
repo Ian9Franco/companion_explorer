@@ -23,21 +23,24 @@ public partial class SplashWindow : Window
             Title = store.Current.WindowTitle;
             BrandIcons.Apply(this, store, brainMode: false);
 
-            var logoPath = store.LogoManualPath;
+            var logoPath = store.LogoManualAnimatedPath ?? store.LogoManualPath;
             if (File.Exists(logoPath))
-            {
-                var bitmap = new BitmapImage();
-                bitmap.BeginInit();
-                bitmap.UriSource = new Uri(logoPath, UriKind.Absolute);
-                bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                bitmap.EndInit();
-                bitmap.Freeze();
-                Logo.Source = bitmap;
-            }
+                Logo.Source = LoadBitmap(logoPath);
         }
         catch
         {
             TitleText.Text = "Abriendo Companion";
         }
+    }
+
+    private static BitmapImage LoadBitmap(string path)
+    {
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.UriSource = new Uri(path, UriKind.Absolute);
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.EndInit();
+        bitmap.Freeze();
+        return bitmap;
     }
 }

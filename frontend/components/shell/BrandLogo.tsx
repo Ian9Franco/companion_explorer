@@ -5,6 +5,8 @@ import { Brand, brandAnimatedLogo, brandLogoUrl } from "../../lib/api";
 
 const STILL_MS = 7000;
 
+export type BrandLogoMotion = "static" | "pulse" | "gif";
+
 type Clock = {
   playing: boolean;
   listeners: Set<(playing: boolean) => void>;
@@ -31,7 +33,7 @@ function ensureClock(url: string, playMs: number): Clock {
   return clock;
 }
 
-function preloadStill(url: string | null) {
+function preloadImage(url: string | null) {
   if (!url) return;
   const img = new Image();
   img.src = url;
@@ -42,7 +44,7 @@ function usePulsingLogo(still: string | null, animated: string | null, playMs: n
 
   useEffect(() => {
     setSrc(still);
-    preloadStill(still);
+    preloadImage(still);
     if (!still || !animated || !playMs) return;
 
     const clock = ensureClock(animated, playMs);
@@ -67,20 +69,28 @@ export function BrandLogo({
   className,
   fallback = true,
   title,
-  pulse = false
+  motion = "static"
 }: {
   brand: Brand | null;
   brainMode?: boolean;
   className: string;
   fallback?: boolean;
   title?: string;
-  /** Play the animated logo once every ~7s; off for toolbar toggle (static PNG). */
-  pulse?: boolean;
+  /** static = PNG; pulse = PNG then GIF every ~7s; gif = animated asset only. */
+  motion?: BrandLogoMotion;
 }) {
   const still = brandLogoUrl(brand, brainMode);
   const motionLogo = brandAnimatedLogo(brand, brainMode);
-  const pulsingSrc = usePulsingLogo(still, motionLogo?.url ?? null, motionLogo?.ms ?? null);
-  const src = pulse ? pulsingSrc : still;
+  const animatedUrl = motionLogo?.url ?? null;
+  const pulsingSrc = usePulsingLogo(still, animatedUrl, motionLogo?.ms ?? null);
+
+  useEffect(() => {
+    if (motion === "gif") preloadImage(animatedUrl ?? still);
+  }, [motion, animatedUrl, still]);
+
+  const src =
+    motion === "pulse" ? pulsingSrc : motion === "gif" ? (animatedUrl ?? still) : still;
+
   if (!src) return fallback ? <span className="sidebar-logo-fallback" /> : null;
   return <img src={src} alt="" className={className} title={title} draggable={false} />;
 }

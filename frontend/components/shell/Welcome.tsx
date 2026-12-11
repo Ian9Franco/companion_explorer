@@ -30,7 +30,7 @@ export function Welcome({ brand, brainMode = false, offline, roots, recents, onR
       <div className="welcome-glow" />
       <motion.div className="welcome-hero" variants={stagger(0.07, 0.05)} initial="hidden" animate="visible" exit="exit">
         <motion.div variants={rise} className="welcome-logo">
-          <BrandLogo brand={brand} brainMode={brainMode} className="brand-logo" pulse />
+          <BrandLogo brand={brand} brainMode={brainMode} className="brand-logo" motion="gif" />
         </motion.div>
         <motion.h1 variants={rise}>{brand?.preloadTitle ?? "Companion"}</motion.h1>
 

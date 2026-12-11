@@ -71,7 +71,7 @@ export function Sidebar(props: SidebarProps) {
     >
       <div className="sidebar-head">
         <button type="button" className="sidebar-brand" onClick={() => props.onNavigate({ type: "all" })}>
-          <BrandLogo brand={brand} brainMode={brainMode} className="brand-logo" pulse />
+          <BrandLogo brand={brand} brainMode={brainMode} className="brand-logo" motion="pulse" />
           <AnimatePresence initial={false} mode="popLayout">
             {!collapsed ? (
               <motion.span
