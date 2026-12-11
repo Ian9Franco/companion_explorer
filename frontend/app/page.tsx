@@ -47,6 +47,7 @@ import { Density, FolderLayout, MediaGrid, ToggleMode } from "../components/grid
 import { MediaGridSkeleton } from "../components/grid/MediaGridSkeleton";
 import { MediaViewer } from "../components/viewer/MediaViewer";
 import { AudioMiniPlayer } from "../components/AudioMiniPlayer";
+import { HostAudioDock } from "../components/shell/HostAudioDock";
 import { Sidebar } from "../components/shell/Sidebar";
 import { Toolbar, describeSummary } from "../components/shell/Toolbar";
 import { TimelineRail } from "../components/shell/TimelineRail";
@@ -593,13 +594,15 @@ export default function ExplorerPage() {
         const payload = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
         if (payload?.type === "folder-picked" && typeof payload.path === "string" && payload.path)
           choosePickedFolder(nativePickMode.current, payload.path);
+        if (payload?.type === "open-folder" && typeof payload.path === "string" && payload.path)
+          navigate({ type: "folder", path: payload.path });
       } catch {
         // A message that is not ours.
       }
     };
     host.addEventListener("message", onMessage);
     return () => host.removeEventListener?.("message", onMessage);
-  }, [choosePickedFolder]);
+  }, [choosePickedFolder, navigate]);
 
   // Selección al estilo fotos: el primer clic abre, y con algo marcado los clics alternan.
 
@@ -753,7 +756,7 @@ export default function ExplorerPage() {
         ) : (
           <motion.div
             key="shell"
-            className={`shell ${audio ? "has-dock" : ""}`}
+            className={`shell ${audio && !webview()?.postMessage ? "has-dock" : ""}`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1, transition: { duration: 0.35, ease } }}
             exit={{ opacity: 0, transition: { duration: 0.2 } }}
@@ -810,6 +813,7 @@ export default function ExplorerPage() {
                 onOpenFolder={(path) => navigate({ type: "folder", path })}
                 onRecursive={setRecursive}
                 onAddFolderAsLibrary={() => isFolder && void addLibrary(view.path)}
+                onOpenNotes={() => webview()?.postMessage?.("notes:toggle")}
               />
 
               <div className="stage-row">
@@ -953,6 +957,17 @@ export default function ExplorerPage() {
 
       <AnimatePresence>
         {audio ? (
+          webview()?.postMessage ? (
+            <HostAudioDock
+              key={audio.item.path}
+              track={audio.item}
+              hasPrev={prevTrack !== null}
+              hasNext={nextTrack !== null}
+              onPrev={() => prevTrack && setAudio(prevTrack)}
+              onNext={() => nextTrack && setAudio(nextTrack)}
+              onClose={() => setAudio(null)}
+            />
+          ) : (
           <AudioMiniPlayer
             key="miniplayer"
             track={audio.item}
@@ -967,6 +982,7 @@ export default function ExplorerPage() {
             }}
             onClose={() => setAudio(null)}
           />
+          )
         ) : null}
       </AnimatePresence>
 

@@ -79,6 +79,7 @@ type ToolbarProps = {
   onOpenFolder: (path: string) => void;
   onRecursive: (value: boolean) => void;
   onAddFolderAsLibrary: () => void;
+  onOpenNotes?: () => void;
 };
 
 function brainStatusLabel(status: BrainStatus): string {
@@ -253,6 +254,9 @@ export function Toolbar(props: ToolbarProps) {
         </div>
 
         <div className="toolbar-actions">
+          <button type="button" className="chip" onClick={props.onOpenNotes} title="Notas y rutas">
+            Notas
+          </button>
           {searchField}
 
           <Popover
