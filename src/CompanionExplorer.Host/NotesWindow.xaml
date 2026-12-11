@@ -9,6 +9,16 @@
         ShowInTaskbar="False"
         Background="Transparent"
         AllowsTransparency="True">
+    <Window.Resources>
+        <Style x:Key="QuietButton" TargetType="Button">
+            <Setter Property="Foreground" Value="#F4F1EA" />
+            <Setter Property="Background" Value="#2E2D29" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="Margin" Value="2" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+    </Window.Resources>
     <Border x:Name="Card" CornerRadius="16" Background="#1E1D1A" BorderBrush="#3B3933" BorderThickness="1" Padding="14">
         <Grid>
             <Grid.RowDefinitions>
@@ -41,14 +51,4 @@
             </UniformGrid>
         </Grid>
     </Border>
-    <Window.Resources>
-        <Style x:Key="QuietButton" TargetType="Button">
-            <Setter Property="Foreground" Value="#F4F1EA" />
-            <Setter Property="Background" Value="#2E2D29" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="8,6" />
-            <Setter Property="Margin" Value="2" />
-            <Setter Property="Cursor" Value="Hand" />
-        </Style>
-    </Window.Resources>
 </Window>

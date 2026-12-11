@@ -20,13 +20,15 @@ public static class InstallerProcess
 
     public static ProcessStartInfo Create(string installerPath)
     {
-        // `start` suelta el instalador del árbol del núcleo. Si no, al cerrar
-        // Companion el host mata ese árbol y el setup muere antes de copiar archivos.
-        var directory = Path.GetDirectoryName(installerPath) ?? Path.GetTempPath();
+        // El .cmd espera unos segundos y recién ahí abre el setup. `start` lo
+        // suelta del árbol del núcleo: si no, al cerrar Companion ese árbol
+        // mata el instalador antes de copiar los archivos.
+        var launcher = WriteDelayedLauncher(installerPath);
+        var directory = Path.GetDirectoryName(launcher) ?? Path.GetTempPath();
         var start = new ProcessStartInfo
         {
             FileName = "cmd.exe",
-            Arguments = "/c start \"\" /D \"" + directory + "\" \"" + installerPath + "\" /SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS",
+            Arguments = "/c start \"\" /D \"" + directory + "\" \"" + launcher + "\"",
             UseShellExecute = false,
             CreateNoWindow = true,
             WorkingDirectory = directory
@@ -36,5 +38,15 @@ public static class InstallerProcess
             start.Environment.Remove(name);
 
         return start;
+    }
+
+    public static string WriteDelayedLauncher(string installerPath)
+    {
+        var launcher = installerPath + ".cmd";
+        var script = "@echo off\r\n" +
+                     "timeout /t 4 /nobreak >nul\r\n" +
+                     "start \"\" \"" + installerPath + "\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS\r\n";
+        File.WriteAllText(launcher, script);
+        return launcher;
     }
 }

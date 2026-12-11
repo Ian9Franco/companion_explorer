@@ -33,4 +33,5 @@ Name: "{autoprograms}\Companion Explorer"; Filename: "{app}\CompanionExplorer.Ho
 Name: "{autodesktop}\Companion Explorer"; Filename: "{app}\CompanionExplorer.Host.exe"
 
 [Run]
+Filename: "{app}\CompanionExplorer.Host.exe"; Flags: nowait skipifnotsilent
 Filename: "{app}\CompanionExplorer.Host.exe"; Description: "Abrir Companion Explorer"; Flags: nowait postinstall skipifsilent

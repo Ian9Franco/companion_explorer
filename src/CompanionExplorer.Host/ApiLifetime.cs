@@ -73,7 +73,7 @@ public static class ApiLifetime
 
         try
         {
-            _api.Kill(entireProcessTree: true);
+            _api.Kill(entireProcessTree: false);
         }
         catch
         {
