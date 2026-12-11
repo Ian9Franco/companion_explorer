@@ -108,6 +108,21 @@ public class HardeningRulesTests
         Assert.Equal(allowed, WebViewNavigation.IsAllowed(uri, dev));
     }
 
+    [Theory]
+    [InlineData("https://github.com/Ian9Franco/companion_explorer", true)]
+    [InlineData("https://github.com/Ian9Franco/companion_explorer/blob/main/LICENSE", true)]
+    [InlineData("https://github.com/Ian9Franco", true)]
+    [InlineData("https://ian-pontorno-portfolio.vercel.app/", true)]
+    [InlineData("https://github.com/other/repo", false)]
+    [InlineData("http://github.com/Ian9Franco/companion_explorer", false)]
+    [InlineData("https://evil.example/", false)]
+    public void El_pie_solo_abre_enlaces_https_conocidos(string uri, bool allowed)
+    {
+        Assert.Equal(allowed, WebViewNavigation.TryGetExternalBrowserUrl(uri, out var url));
+        if (allowed)
+            Assert.Equal(uri, url);
+    }
+
     [Fact]
     public void Cerrar_para_actualizar_exige_el_origen_de_la_ventana()
     {

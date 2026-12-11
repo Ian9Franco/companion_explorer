@@ -251,15 +251,20 @@ export default function ExplorerPage() {
         });
     };
     check();
-    const timer = window.setInterval(check, 30 * 60 * 1000);
+    // La ventana de escritorio suele quedarse "visible": sin esto, una release nueva
+    // no aparece hasta media hora o hasta minimizar la app.
+    const timer = window.setInterval(check, 2 * 60 * 1000);
     const onVisible = () => {
       if (document.visibilityState === "visible") check();
     };
+    const onFocus = () => check();
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onFocus);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onFocus);
     };
   }, [status]);
 
