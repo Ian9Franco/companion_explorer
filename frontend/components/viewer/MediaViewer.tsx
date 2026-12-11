@@ -16,6 +16,7 @@ import {
   ChevronRight,
   Copy,
   ExternalLink,
+  FolderOpen,
   Info,
   Music,
   SquareSplitHorizontal,
@@ -23,7 +24,8 @@ import {
   ZoomIn,
   ZoomOut
 } from "lucide-react";
-import { MediaItem, fileUrl, openOriginal, thumbUrl } from "../../lib/api";
+import { MediaItem, copyImageOrPath, fileUrl, openOriginal, revealInFolder, thumbUrl } from "../../lib/api";
+import { MediaContextMenu } from "../ui/MediaContextMenu";
 import { formatBytes, formatFullDate } from "../../lib/format";
 import { ease, spring } from "../../lib/motion";
 import { MediaSource } from "../../lib/sources";
@@ -118,6 +120,7 @@ export function MediaViewer({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const [compareIndex, setCompareIndex] = useState<number | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [fullReady, setFullReady] = useState<Record<string, boolean>>({});
   const frameRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
@@ -308,6 +311,7 @@ export function MediaViewer({
 
       <motion.header
         className="viewer-topbar"
+        style={{ right: infoOpen ? INFO_WIDTH : 0 }}
         initial={{ opacity: 0, y: -14 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -14, transition: { duration: 0.16 } }}
@@ -363,6 +367,28 @@ export function MediaViewer({
           <button type="button" className="chip" onClick={() => onAddToCollection([item.path])}>
             <BookmarkPlus size={15} />
             Colección
+          </button>
+          <button
+            type="button"
+            className="chip"
+            onClick={() => {
+              void copyImageOrPath(item.path).then((kind) =>
+                onCopy(kind === "image" ? "" : item.path, kind === "image" ? "Imagen copiada" : "Ruta copiada")
+              );
+            }}
+          >
+            <Copy size={15} />
+            Copiar
+          </button>
+          <button
+            type="button"
+            className="chip"
+            onClick={() => {
+              if (!revealInFolder(item.path)) onCopy(item.path, "Ruta copiada");
+            }}
+          >
+            <FolderOpen size={15} />
+            Ubicación
           </button>
           <button
             type="button"
@@ -443,6 +469,10 @@ export function MediaViewer({
             onPointerMove={moveDrag}
             onPointerUp={endDrag}
             onPointerCancel={endDrag}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              setMenu({ x: event.clientX, y: event.clientY });
+            }}
             onDoubleClick={(event) => {
               if (item.kind !== "image") return;
               const rect = event.currentTarget.getBoundingClientRect();
@@ -479,6 +509,16 @@ export function MediaViewer({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {menu ? (
+        <MediaContextMenu
+          x={menu.x}
+          y={menu.y}
+          item={item}
+          onClose={() => setMenu(null)}
+          onCopied={(label) => onCopy(label === "Imagen copiada" ? "" : item.path, label)}
+        />
+      ) : null}
 
       <AnimatePresence propagate>
         {infoOpen ? (

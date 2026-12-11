@@ -13,6 +13,7 @@ import { Check, Film, Image as ImageIcon, Music } from "lucide-react";
 import { MediaItem, thumbUrl } from "../../lib/api";
 import { formatBytes, formatMonthYear, formatShortDate } from "../../lib/format";
 import { MediaSource } from "../../lib/sources";
+import { MediaContextMenu } from "../ui/MediaContextMenu";
 
 export type Density = "compact" | "medium" | "large";
 export type FolderLayout = "grid" | "list";
@@ -49,6 +50,7 @@ type MediaGridProps = {
   onActivate: (index: number, item: MediaItem) => void;
   onToggle: (index: number, item: MediaItem, mode: ToggleMode) => void;
   onClearSelection: () => void;
+  onNotice: (message: string) => void;
 };
 
 export function MediaGrid({
@@ -64,8 +66,10 @@ export function MediaGrid({
   onFocusIndex,
   onActivate,
   onToggle,
-  onClearSelection
+  onClearSelection,
+  onNotice
 }: MediaGridProps) {
+  const [menu, setMenu] = useState<{ x: number; y: number; item: MediaItem } | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ width: 1200, height: 800 });
   const [scrollTop, setScrollTop] = useState(0);
@@ -317,6 +321,10 @@ export function MediaGrid({
                         onActivate={onActivate}
                         onToggle={onToggle}
                         onFocusIndex={onFocusIndex}
+                        onContextMenu={(event) => {
+                          event.preventDefault();
+                          setMenu({ x: event.clientX, y: event.clientY, item });
+                        }}
                       />
                     );
                   }
@@ -335,6 +343,10 @@ export function MediaGrid({
                       onActivate={onActivate}
                       onToggle={onToggle}
                       onFocusIndex={onFocusIndex}
+                      onContextMenu={(event) => {
+                        event.preventDefault();
+                        setMenu({ x: event.clientX, y: event.clientY, item });
+                      }}
                     />
                   );
                 })}
@@ -357,6 +369,15 @@ export function MediaGrid({
           </motion.div>
         ) : null}
       </AnimatePresence>
+      {menu ? (
+        <MediaContextMenu
+          x={menu.x}
+          y={menu.y}
+          item={menu.item}
+          onClose={() => setMenu(null)}
+          onCopied={onNotice}
+        />
+      ) : null}
     </div>
   );
 }
@@ -373,6 +394,7 @@ type MediaCardProps = {
   onActivate: (index: number, item: MediaItem) => void;
   onToggle: (index: number, item: MediaItem, mode: ToggleMode) => void;
   onFocusIndex: (index: number) => void;
+  onContextMenu: (event: React.MouseEvent) => void;
 };
 
 const KIND_ICON = { image: ImageIcon, video: Film, audio: Music } as const;
@@ -388,6 +410,7 @@ type MediaRowProps = {
   onActivate: (index: number, item: MediaItem) => void;
   onToggle: (index: number, item: MediaItem, mode: ToggleMode) => void;
   onFocusIndex: (index: number) => void;
+  onContextMenu: (event: React.MouseEvent) => void;
 };
 
 const MediaRow = memo(function MediaRow({
@@ -400,7 +423,8 @@ const MediaRow = memo(function MediaRow({
   playing,
   onActivate,
   onToggle,
-  onFocusIndex
+  onFocusIndex,
+  onContextMenu
 }: MediaRowProps) {
   const [thumbState, setThumbState] = useState<"loading" | "ready" | "failed">(
     item.kind === "audio" ? "failed" : "loading"
@@ -429,6 +453,7 @@ const MediaRow = memo(function MediaRow({
       data-card-path={item.path}
       onClick={handleClick}
       onDoubleClick={() => selecting && onActivate(index, item)}
+      onContextMenu={onContextMenu}
     >
       <div className={`media-row-thumb kind-${item.kind}`}>
         {item.kind !== "audio" && thumbState !== "failed" ? (
@@ -491,7 +516,8 @@ const MediaCard = memo(function MediaCard({
   introDelay,
   onActivate,
   onToggle,
-  onFocusIndex
+  onFocusIndex,
+  onContextMenu
 }: MediaCardProps) {
   const [thumbState, setThumbState] = useState<"loading" | "ready" | "failed">(
     item.kind === "audio" ? "failed" : "loading"
@@ -524,6 +550,7 @@ const MediaCard = memo(function MediaCard({
       data-card-path={item.path}
       onClick={handleClick}
       onDoubleClick={() => selecting && onActivate(index, item)}
+      onContextMenu={onContextMenu}
     >
       <div className={`media-preview kind-${item.kind}`}>
         {item.kind !== "audio" && thumbState !== "failed" ? (

@@ -360,6 +360,8 @@ export default function ExplorerPage() {
       setSearchInput("");
       setSearch("");
       setViewerIndex(null);
+      const folderPath = next.type === "folder" ? next.path.replace(/\//g, "\\") : "";
+      setRecursive(folderPath.startsWith("\\\\"));
     },
     [setView]
   );
@@ -563,6 +565,10 @@ export default function ExplorerPage() {
 
   const copy = useCallback(
     async (text: string, label: string) => {
+      if (!text) {
+        toast({ tone: "success", message: label });
+        return;
+      }
       toast((await copyText(text)) ? { tone: "success", message: label } : { tone: "error", message: "No se pudo copiar." });
     },
     [toast]
@@ -843,6 +849,7 @@ export default function ExplorerPage() {
                           onActivate={handleActivate}
                           onToggle={handleToggle}
                           onClearSelection={clearSelection}
+                          onNotice={(message) => toast({ tone: "success", message })}
                         />
                       </motion.div>
                     ) : stage === "loading" ? (
@@ -1063,8 +1070,11 @@ function EmptyState(props: EmptyStateProps) {
   } else if (props.view.type === "folder") {
     icon = <FolderSearch size={30} />;
     heading = "Sin multimedia en esta carpeta";
-    body = props.subfolders > 0 && !props.recursive ? `Tiene ${props.subfolders} subcarpetas.` : "";
-    action = props.subfolders > 0 && !props.recursive ? { label: "Aplanar subcarpetas", run: props.onRecursive } : null;
+    body =
+      props.subfolders > 0 && !props.recursive
+        ? "En esta carpeta no hay archivos sueltos. Incluí las subcarpetas para ver todo lo que hay adentro."
+        : "";
+    action = props.subfolders > 0 && !props.recursive ? { label: "Incluir subcarpetas", run: props.onRecursive } : null;
   }
 
   return (

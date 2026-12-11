@@ -122,7 +122,7 @@ export function FolderPicker({ mode, initialPath, recents, nativeAvailable, onNa
       headerActions={
         nativeAvailable ? (
           <button type="button" className="button is-secondary" onClick={onNative}>
-            Diálogo de Windows…
+            Explorador de archivos…
           </button>
         ) : null
       }
