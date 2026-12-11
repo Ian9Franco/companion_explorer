@@ -94,13 +94,14 @@ public sealed class AppUpdateService
                 UpdateAssetRules.IsAllowed,
                 cancellationToken);
 
-            var checksum = await TryDownloadChecksumAsync(http, cancellationToken);
-            if (checksum is not null &&
-                !string.Equals(Sha256File.Compute(target), checksum, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("El instalador no coincide con el SHA-256 publicado.");
+            var publishedChecksum = await TryDownloadChecksumAsync(http, cancellationToken);
+            var fileHash = Sha256File.Compute(target);
+            var matchesPublished = !string.IsNullOrWhiteSpace(publishedChecksum)
+                && string.Equals(fileHash, publishedChecksum, StringComparison.OrdinalIgnoreCase);
+            var authenticodeOk = _trust.TryVerify(target, out _);
 
-            if (!_trust.TryVerify(target, out var error))
-                throw new InvalidOperationException(error);
+            if (!InstallerLaunchPolicy.MayLaunch(publishedChecksum, matchesPublished, authenticodeOk, out var launchError))
+                throw new InvalidOperationException(launchError);
 
             var start = InstallerProcess.Create(target);
             if (Process.Start(start) is null)

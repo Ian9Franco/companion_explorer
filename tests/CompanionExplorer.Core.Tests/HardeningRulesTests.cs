@@ -120,6 +120,28 @@ public class HardeningRulesTests
     }
 
     [Fact]
+    public void El_instalador_se_lanza_si_el_sha256_publicado_coincide_sin_firma()
+    {
+        const string hash = "abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234";
+        Assert.True(
+            InstallerLaunchPolicy.MayLaunch(hash, fileMatchesPublishedChecksum: true, authenticodeTrusted: false, out var ok),
+            ok);
+        Assert.False(
+            InstallerLaunchPolicy.MayLaunch(hash, fileMatchesPublishedChecksum: false, authenticodeTrusted: false, out var bad),
+            bad);
+        Assert.Contains("SHA-256", bad, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Sin_sha256_publicado_exige_firma_authenticode()
+    {
+        Assert.True(InstallerLaunchPolicy.MayLaunch(null, false, authenticodeTrusted: true, out var ok), ok);
+        Assert.False(InstallerLaunchPolicy.MayLaunch(null, false, authenticodeTrusted: false, out var bad), bad);
+        Assert.Contains(".sha256", bad, StringComparison.Ordinal);
+        Assert.Contains("Authenticode", bad, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Un_exe_sin_firma_no_es_de_confianza()
     {
         var path = Path.Combine(Path.GetTempPath(), "ce-unsigned-" + Guid.NewGuid().ToString("N") + ".exe");

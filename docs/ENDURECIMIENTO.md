@@ -34,13 +34,13 @@ Invoke-RestMethod http://127.0.0.1:5080/health -Headers @{ Authorization = "Bear
 
 Antes tomaba el primer asset cuyo nombre contenía `Setup` y terminaba en `.exe`, lo escribía en temp con ese nombre y lo lanzaba con `UseShellExecute` y `/SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS`. La respuesta incluía la ruta.
 
-Ahora el nombre tiene que ser exactamente `CompanionExplorer-Setup.exe`. Un `..\` o un `OtherSetup.exe` no sirve. La URL tiene que ser `https` y el host, después de cada redirect, uno de `github.com`, `objects.githubusercontent.com` o `release-assets.githubusercontent.com`. La descarga va a un archivo temporal de nombre aleatorio, con tope de 512 MB. Si el release publica `CompanionExplorer-Setup.exe.sha256`, el hash tiene que coincidir. En Windows, además, la firma Authenticode tiene que tener cadena válida y el publicador `Ian9Franco`. Si algo falla, borro el temporal y no llamo a `Process.Start`.
+Ahora el nombre tiene que ser exactamente `CompanionExplorer-Setup.exe`. Un `..\` o un `OtherSetup.exe` no sirve. La URL tiene que ser `https` y el host, después de cada redirect, uno de `github.com`, `objects.githubusercontent.com` o `release-assets.githubusercontent.com`. La descarga va a un archivo temporal de nombre aleatorio, con tope de 512 MB.
+
+Para lanzar el exe hace falta **una** de estas dos cosas: que el release traiga `CompanionExplorer-Setup.exe.sha256` y el hash del archivo descargado coincida (el workflow de release lo publica junto al instalador), **o** que en Windows la firma Authenticode tenga cadena válida y el publicador `Ian9Franco`. Si no hay `.sha256` en el release y el exe no está firmado, rechazo con un mensaje claro y no llamo a `Process.Start`. Si hay `.sha256` pero no coincide, también rechazo.
 
 El proceso del instalador no hereda el token, la API key, `COMPANION_DATA_DIR`, `COMPANION_INSTALL_DIR` ni las variables de la ventana. `UseShellExecute` queda en false. La respuesta es `{ "started": true }`.
 
-Hasta que el release esté firmado con ese publicador, el botón de actualizar va a negarse a ejecutar el archivo. Es a propósito: prefiero no instalar en silencio un exe que no puedo atribuir.
-
-**Cómo lo compruebo.** `HardeningRulesTests` rechaza los nombres y las URLs que no corresponden, y arma el `ProcessStartInfo` sin las variables secretas. `WindowsInstallerTrust` sobre un exe sin firma devuelve false. No hay un test que lance el instalador de verdad.
+**Cómo lo compruebo.** `HardeningRulesTests` rechaza los nombres y las URLs que no corresponden, arma el `ProcessStartInfo` sin las variables secretas, y cubre `InstallerLaunchPolicy`. `WindowsInstallerTrust` sobre un exe sin firma devuelve false. No hay un test que lance el instalador de verdad.
 
 ## 3. Archivos, miniaturas y UNC
 

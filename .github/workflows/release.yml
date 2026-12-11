@@ -92,10 +92,20 @@ jobs:
           if (-not (Test-Path $iscc)) { throw "ISCC not found at $iscc (install Inno Setup)" }
           & $iscc "/DAppVersion=$ver" "/DSourceDir=$PWD\dist\${{ steps.release.outputs.tag }}-win-x64" "$PWD\installer\CompanionExplorer.iss"
 
+      - name: Write installer SHA-256
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD 'dist/CompanionExplorer-Setup.exe'
+          if (-not (Test-Path $exe)) { throw "Missing installer at $exe" }
+          $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath "$exe.sha256" -Value $hash -NoNewline -Encoding ascii
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.release.outputs.tag }}
-          files: dist/CompanionExplorer-Setup.exe
+          files: |
+            dist/CompanionExplorer-Setup.exe
+            dist/CompanionExplorer-Setup.exe.sha256
           generate_release_notes: true
           fail_on_unmatched_files: true
