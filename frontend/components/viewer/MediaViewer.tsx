@@ -593,7 +593,8 @@ function MediaContent({
       <video
         className="viewer-video"
         src={fileUrl(item.path)}
-        poster={thumbUrl(item.path, 640)}
+        poster={thumbUrl(item.path, 320)}
+        preload="metadata"
         controls
         autoPlay
         playsInline
@@ -615,7 +616,7 @@ function MediaContent({
           </span>
         </div>
         <strong>{item.name}</strong>
-        <audio src={fileUrl(item.path)} controls />
+        <audio src={fileUrl(item.path)} preload="metadata" controls />
       </div>
     );
   }
